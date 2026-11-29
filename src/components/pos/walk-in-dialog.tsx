@@ -2,7 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CalendarPlus, Check, LoaderCircle, Minus, Plus, UserPlus } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarPlus,
+  Check,
+  LoaderCircle,
+  Minus,
+  Plus,
+  UserPlus,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -58,6 +67,8 @@ export function BookingDialog({
   const [checkOut, setCheckOut] = useState(addDays(today, 1));
   const [picked, setPicked] = useState<Record<string, number>>({});
   const [problem, setProblem] = useState("");
+  // Step 1: dates and rooms. Step 2 (after Next): the guest's details.
+  const [step, setStep] = useState<1 | 2>(1);
 
   const startIn = start?.checkIn && start.checkIn >= today ? start.checkIn : today;
   const startUnit = start?.unitId;
@@ -74,6 +85,7 @@ export function BookingDialog({
     setCheckOut(addDays(startIn, 1));
     setPicked(startUnit ? { [startUnit]: 0 } : {});
     setProblem("");
+    setStep(1);
   }, [open, startIn, startUnit, gName, gPhone, gEmail]);
 
   const arrivingToday = checkIn === today;
@@ -153,12 +165,21 @@ export function BookingDialog({
         ).then(() => null),
   );
 
+  function next() {
+    setProblem("");
+    if (!validDates) return setProblem("Choose an arrival from today and a stay of 1 to 60 nights");
+    if (chosen.length === 0) return setProblem("Pick at least one room");
+    setStep(2);
+  }
+
   function submit(mode: "check_in" | "book") {
     setProblem("");
+    if (!validDates || chosen.length === 0) {
+      setStep(1);
+      return setProblem(validDates ? "Pick at least one room" : "Choose the dates again");
+    }
     if (name.trim().length < 2) return setProblem("Enter the guest's full name");
     if (!phoneOk(phone)) return setProblem("Enter a valid mobile number");
-    if (!validDates) return setProblem("Choose an arrival from today and a stay of 1 to 60 nights");
-    if (chosen.length === 0) return setProblem("Choose at least one room");
     action.mutate(mode, {
       onSuccess: (accountId) => {
         toast.success(
@@ -170,8 +191,11 @@ export function BookingDialog({
         if (accountId) void navigate({ to: "/pos/account/$id", params: { id: accountId } });
       },
       onError: (e) => {
-        setProblem(posError(e));
+        const msg = posError(e);
+        setProblem(msg);
         void free.refetch();
+        // The room was taken meanwhile: go back so another can be picked.
+        if (/not free|room/i.test(msg)) setStep(1);
       },
     });
   }
@@ -182,230 +206,273 @@ export function BookingDialog({
         <DialogHeader>
           <DialogTitle>New booking</DialogTitle>
           <DialogDescription>
-            Choose the dates, pick a free room, then add the guest. Breakfast is included.
+            {step === 1
+              ? "Choose the dates and pick a free room. Breakfast is included."
+              : "Add the guest's details to finish the booking."}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <p className="flex items-center gap-2 text-sm font-semibold sm:col-span-2">
-            <span className="grid size-6 place-items-center rounded-full bg-pos-ocean text-xs text-white">
-              1
-            </span>
-            When are they coming?
-          </p>
-          <div className="grid gap-1.5">
-            <Label htmlFor="wi-in">Arriving on</Label>
-            <Input
-              id="wi-in"
-              type="date"
-              min={today}
-              className="h-11 text-base sm:text-sm"
-              value={checkIn}
-              onChange={(e) => {
-                const v = e.target.value;
-                setCheckIn(v);
-                if (v && checkOut <= v) setCheckOut(addDays(v, 1));
-              }}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="wi-out">Leaving on</Label>
-            <Input
-              id="wi-out"
-              type="date"
-              min={addDays(checkIn || today, 1)}
-              max={addDays(checkIn || today, 60)}
-              className="h-11 text-base sm:text-sm"
-              value={checkOut}
-              onChange={(e) => setCheckOut(e.target.value)}
-            />
-          </div>
-          <div className="flex flex-wrap gap-1.5 sm:col-span-2" aria-label="How many nights">
-            {[1, 2, 3, 4, 5, 7].map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={n === k}
-                onClick={() => setCheckOut(addDays(checkIn || today, k))}
-                className={`h-9 rounded-full border px-3.5 text-sm ${n === k ? "border-pos-ocean bg-pos-ocean text-white" : "border-pos-line hover:border-pos-ocean"}`}
+        <ol className="flex items-center gap-2 text-sm" aria-label="Steps">
+          {(
+            [
+              [1, "Dates & room"],
+              [2, "Guest details"],
+            ] as const
+          ).map(([k, label], i) => (
+            <li
+              key={k}
+              className="flex items-center gap-2"
+              aria-current={step === k ? "step" : undefined}
+            >
+              {i > 0 && <span className="h-px w-6 bg-pos-line sm:w-10" />}
+              <span
+                className={`grid size-6 place-items-center rounded-full text-xs ${step >= k ? "bg-pos-ocean text-white" : "bg-pos-ground text-pos-muted"}`}
               >
-                {k} {k === 1 ? "night" : "nights"}
-              </button>
-            ))}
-          </div>
-          <p className="text-sm font-medium text-pos-ocean sm:col-span-2">
-            {validDates
-              ? `${shortDate(checkIn)} – ${shortDate(checkOut)} · ${n} ${n === 1 ? "night" : "nights"}`
-              : "Choose an arrival from today and a departure after it"}
-          </p>
-        </div>
+                {step > k ? <Check size={13} /> : k}
+              </span>
+              <span className={step === k ? "font-semibold" : "text-pos-muted"}>{label}</span>
+            </li>
+          ))}
+        </ol>
 
-        <div>
-          <p className="flex items-center gap-2 text-sm font-semibold mb-2">
-            <span className="grid size-6 place-items-center rounded-full bg-pos-ocean text-xs text-white">
-              2
-            </span>
-            Pick a free room
-          </p>
-          {free.isLoading && (
-            <p className="flex items-center gap-2 text-sm text-pos-muted">
-              <LoaderCircle size={14} className="animate-spin" /> Checking rooms
-            </p>
-          )}
-          {free.isError && (
-            <p className="text-sm text-red-700">Couldn't check rooms. {posError(free.error)}</p>
-          )}
-          {free.data && freeByType.length === 0 && (
-            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
-              No room is free for all these nights. Try other dates.
-            </p>
-          )}
-          <div className="grid gap-4">
-            {freeByType.map(([typeName, list]) => (
-              <section key={typeName} aria-label={typeName}>
-                <p className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-                  <span className="font-medium">{typeName}</span>
-                  <span className="text-xs text-pos-muted">
-                    {taka(list[0]!.nightly_rate_cents)} / night ·{" "}
-                    <span className="font-medium text-pos-teal">{list.length} free</span>
-                  </span>
+        {step === 1 && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <p className="text-sm font-semibold sm:col-span-2">When are they coming?</p>
+              <div className="grid gap-1.5">
+                <Label htmlFor="wi-in">Arriving on</Label>
+                <Input
+                  id="wi-in"
+                  type="date"
+                  min={today}
+                  className="h-11 text-base sm:text-sm"
+                  value={checkIn}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setCheckIn(v);
+                    if (v && checkOut <= v) setCheckOut(addDays(v, 1));
+                  }}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="wi-out">Leaving on</Label>
+                <Input
+                  id="wi-out"
+                  type="date"
+                  min={addDays(checkIn || today, 1)}
+                  max={addDays(checkIn || today, 60)}
+                  className="h-11 text-base sm:text-sm"
+                  value={checkOut}
+                  onChange={(e) => setCheckOut(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5 sm:col-span-2" aria-label="How many nights">
+                {[1, 2, 3, 4, 5, 7].map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={n === k}
+                    onClick={() => setCheckOut(addDays(checkIn || today, k))}
+                    className={`h-9 rounded-full border px-3.5 text-sm ${n === k ? "border-pos-ocean bg-pos-ocean text-white" : "border-pos-line hover:border-pos-ocean"}`}
+                  >
+                    {k} {k === 1 ? "night" : "nights"}
+                  </button>
+                ))}
+              </div>
+              <p className="text-sm font-medium text-pos-ocean sm:col-span-2">
+                {validDates
+                  ? `${shortDate(checkIn)} – ${shortDate(checkOut)} · ${n} ${n === 1 ? "night" : "nights"}`
+                  : "Choose an arrival from today and a departure after it"}
+              </p>
+            </div>
+
+            <div>
+              <p className="mb-2 text-sm font-semibold">Pick a free room</p>
+              {free.isLoading && (
+                <p className="flex items-center gap-2 text-sm text-pos-muted">
+                  <LoaderCircle size={14} className="animate-spin" /> Checking rooms
                 </p>
-                <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {list.map((r) => {
-                    const guests = picked[r.room_unit_id] ?? 0;
-                    const on = guests > 0;
-                    const hk = unitById.get(r.room_unit_id)?.housekeeping;
-                    return (
-                      <li
-                        key={r.room_unit_id}
-                        className={`rounded-lg border p-3 transition-colors ${on ? "border-pos-ocean bg-pos-teal-soft/40" : "border-pos-line"}`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <button
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() =>
-                              setPicked((p) => {
-                                const next = { ...p };
-                                if (on) delete next[r.room_unit_id];
-                                else next[r.room_unit_id] = Math.min(2, r.max_guests);
-                                return next;
-                              })
-                            }
-                            className="flex min-w-0 flex-1 items-start gap-2 text-left"
+              )}
+              {free.isError && (
+                <p className="text-sm text-red-700">Couldn't check rooms. {posError(free.error)}</p>
+              )}
+              {free.data && freeByType.length === 0 && (
+                <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
+                  No room is free for all these nights. Try other dates.
+                </p>
+              )}
+              <div className="grid gap-4">
+                {freeByType.map(([typeName, list]) => (
+                  <section key={typeName} aria-label={typeName}>
+                    <p className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                      <span className="font-medium">{typeName}</span>
+                      <span className="text-xs text-pos-muted">
+                        {taka(list[0]!.nightly_rate_cents)} / night ·{" "}
+                        <span className="font-medium text-pos-teal">{list.length} free</span>
+                      </span>
+                    </p>
+                    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {list.map((r) => {
+                        const guests = picked[r.room_unit_id] ?? 0;
+                        const on = guests > 0;
+                        const hk = unitById.get(r.room_unit_id)?.housekeeping;
+                        return (
+                          <li
+                            key={r.room_unit_id}
+                            className={`rounded-lg border p-3 transition-colors ${on ? "border-pos-ocean bg-pos-teal-soft/40" : "border-pos-line"}`}
                           >
-                            <span
-                              className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded border ${on ? "border-pos-ocean bg-pos-ocean text-white" : "border-pos-line"}`}
-                            >
-                              {on && <Check size={13} />}
-                            </span>
-                            <span className="min-w-0">
-                              <span className="block font-medium">{r.room_name}</span>
-                              <span className="text-xs text-pos-muted">
-                                {taka(r.nightly_rate_cents)} / night · up to {r.max_guests}
-                                {hk && hk !== "clean" && (
-                                  <span className="ml-1 text-pos-gold-deep">· not cleaned</span>
-                                )}
-                              </span>
-                            </span>
-                          </button>
-                          {on && (
-                            <div className="flex items-center rounded-md border border-pos-line bg-white">
+                            <div className="flex items-start justify-between gap-2">
                               <button
                                 type="button"
-                                aria-label="Fewer guests"
-                                disabled={guests <= 1}
+                                aria-pressed={on}
                                 onClick={() =>
-                                  setPicked((p) => ({ ...p, [r.room_unit_id]: guests - 1 }))
+                                  setPicked((p) => {
+                                    const next = { ...p };
+                                    if (on) delete next[r.room_unit_id];
+                                    else next[r.room_unit_id] = Math.min(2, r.max_guests);
+                                    return next;
+                                  })
                                 }
-                                className="grid size-9 place-items-center disabled:opacity-30"
+                                className="flex min-w-0 flex-1 items-start gap-2 text-left"
                               >
-                                <Minus size={14} />
+                                <span
+                                  className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded border ${on ? "border-pos-ocean bg-pos-ocean text-white" : "border-pos-line"}`}
+                                >
+                                  {on && <Check size={13} />}
+                                </span>
+                                <span className="min-w-0">
+                                  <span className="block font-medium">{r.room_name}</span>
+                                  <span className="text-xs text-pos-muted">
+                                    {taka(r.nightly_rate_cents)} / night · up to {r.max_guests}
+                                    {hk && hk !== "clean" && (
+                                      <span className="ml-1 text-pos-gold-deep">· not cleaned</span>
+                                    )}
+                                  </span>
+                                </span>
                               </button>
-                              <span
-                                className="w-6 text-center text-sm tabular-nums"
-                                aria-label="Guests"
-                              >
-                                {guests}
-                              </span>
-                              <button
-                                type="button"
-                                aria-label="More guests"
-                                disabled={guests >= r.max_guests}
-                                onClick={() =>
-                                  setPicked((p) => ({ ...p, [r.room_unit_id]: guests + 1 }))
-                                }
-                                className="grid size-9 place-items-center disabled:opacity-30"
-                              >
-                                <Plus size={14} />
-                              </button>
+                              {on && (
+                                <div className="flex items-center rounded-md border border-pos-line bg-white">
+                                  <button
+                                    type="button"
+                                    aria-label="Fewer guests"
+                                    disabled={guests <= 1}
+                                    onClick={() =>
+                                      setPicked((p) => ({ ...p, [r.room_unit_id]: guests - 1 }))
+                                    }
+                                    className="grid size-9 place-items-center disabled:opacity-30"
+                                  >
+                                    <Minus size={14} />
+                                  </button>
+                                  <span
+                                    className="w-6 text-center text-sm tabular-nums"
+                                    aria-label="Guests"
+                                  >
+                                    {guests}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    aria-label="More guests"
+                                    disabled={guests >= r.max_guests}
+                                    onClick={() =>
+                                      setPicked((p) => ({ ...p, [r.room_unit_id]: guests + 1 }))
+                                    }
+                                    className="grid size-9 place-items-center disabled:opacity-30"
+                                  >
+                                    <Plus size={14} />
+                                  </button>
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
-          </div>
-        </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <p className="flex items-center gap-2 text-sm font-semibold sm:col-span-2">
-            <span className="grid size-6 place-items-center rounded-full bg-pos-ocean text-xs text-white">
-              3
-            </span>
-            Guest details
-          </p>
-          <div className="grid gap-1.5 sm:col-span-2">
-            <Label htmlFor="wi-name">Guest name</Label>
-            <Input
-              id="wi-name"
-              className="h-11 text-base sm:text-sm"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              autoComplete="off"
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="wi-phone">Mobile number</Label>
-            <Input
-              id="wi-phone"
-              type="tel"
-              inputMode="tel"
-              placeholder="01712 345678"
-              className="h-11 text-base sm:text-sm"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="wi-email">
-              Email <span className="font-normal text-pos-muted">(optional)</span>
-            </Label>
-            <Input
-              id="wi-email"
-              type="email"
-              className="h-11 text-base sm:text-sm"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-1.5 sm:col-span-2">
-            <Label htmlFor="wi-note">
-              Note <span className="font-normal text-pos-muted">(optional)</span>
-            </Label>
-            <Input
-              id="wi-note"
-              placeholder="Late arrival, advance paid by bKash, etc."
-              className="h-11 text-base sm:text-sm"
-              value={note}
-              maxLength={500}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
-        </div>
+        {step === 2 && (
+          <>
+            <div className="rounded-lg border border-pos-line bg-pos-ground/60 p-3 text-sm">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="font-medium">
+                    {shortDate(checkIn)} – {shortDate(checkOut)} · {n}{" "}
+                    {n === 1 ? "night" : "nights"}
+                  </p>
+                  <p className="text-pos-muted">
+                    {chosen
+                      .map(
+                        (r) =>
+                          `${r.room_name} (${picked[r.room_unit_id]} ${picked[r.room_unit_id] === 1 ? "guest" : "guests"})`,
+                      )
+                      .join(", ")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="text-sm font-medium text-pos-teal hover:underline"
+                >
+                  Change
+                </button>
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5 sm:col-span-2">
+                <Label htmlFor="wi-name">Guest name</Label>
+                <Input
+                  id="wi-name"
+                  autoFocus
+                  className="h-11 text-base sm:text-sm"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="wi-phone">Mobile number</Label>
+                <Input
+                  id="wi-phone"
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="01712 345678"
+                  className="h-11 text-base sm:text-sm"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="wi-email">
+                  Email <span className="font-normal text-pos-muted">(optional)</span>
+                </Label>
+                <Input
+                  id="wi-email"
+                  type="email"
+                  className="h-11 text-base sm:text-sm"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-1.5 sm:col-span-2">
+                <Label htmlFor="wi-note">
+                  Note <span className="font-normal text-pos-muted">(optional)</span>
+                </Label>
+                <Input
+                  id="wi-note"
+                  placeholder="Late arrival, advance paid by bKash, etc."
+                  className="h-11 text-base sm:text-sm"
+                  value={note}
+                  maxLength={500}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </div>
+            </div>
+          </>
+        )}
 
         {problem && (
           <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
@@ -420,35 +487,53 @@ export function BookingDialog({
             </span>
             <span className="block text-2xl font-semibold tabular-nums">{taka(total)}</span>
           </p>
-          <div className="flex flex-wrap gap-2">
+          {step === 1 ? (
             <Button
-              variant={arrivingToday ? "outline" : "default"}
-              onClick={() => submit("book")}
-              disabled={action.isPending}
-              className={`h-11 gap-2 px-5 ${arrivingToday ? "" : "bg-pos-ocean text-white hover:bg-pos-ocean/90"}`}
+              onClick={next}
+              disabled={chosen.length === 0 || !validDates}
+              className="h-11 gap-2 bg-pos-ocean px-6 text-white hover:bg-pos-ocean/90"
             >
-              {action.isPending && action.variables === "book" ? (
-                <LoaderCircle size={16} className="animate-spin" />
-              ) : (
-                <CalendarPlus size={16} />
-              )}{" "}
-              {arrivingToday ? "Book only" : "Save booking"}
+              Next <ArrowRight size={16} />
             </Button>
-            {arrivingToday && (
+          ) : (
+            <div className="flex flex-wrap gap-2">
               <Button
-                onClick={() => submit("check_in")}
+                variant="ghost"
+                onClick={() => setStep(1)}
                 disabled={action.isPending}
-                className="h-11 gap-2 bg-pos-ocean px-6 text-white hover:bg-pos-ocean/90"
+                className="h-11 gap-1.5 px-3"
               >
-                {action.isPending && action.variables === "check_in" ? (
+                <ArrowLeft size={16} /> Back
+              </Button>
+              <Button
+                variant={arrivingToday ? "outline" : "default"}
+                onClick={() => submit("book")}
+                disabled={action.isPending}
+                className={`h-11 gap-2 px-5 ${arrivingToday ? "" : "bg-pos-ocean text-white hover:bg-pos-ocean/90"}`}
+              >
+                {action.isPending && action.variables === "book" ? (
                   <LoaderCircle size={16} className="animate-spin" />
                 ) : (
-                  <UserPlus size={16} />
+                  <CalendarPlus size={16} />
                 )}{" "}
-                Check in now
+                {arrivingToday ? "Book only" : "Save booking"}
               </Button>
-            )}
-          </div>
+              {arrivingToday && (
+                <Button
+                  onClick={() => submit("check_in")}
+                  disabled={action.isPending}
+                  className="h-11 gap-2 bg-pos-ocean px-6 text-white hover:bg-pos-ocean/90"
+                >
+                  {action.isPending && action.variables === "check_in" ? (
+                    <LoaderCircle size={16} className="animate-spin" />
+                  ) : (
+                    <UserPlus size={16} />
+                  )}{" "}
+                  Check in now
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>
