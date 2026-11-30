@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { parseTaka, posError, rpc, shortDateTime, taka, usePosAction } from "@/lib/pos";
 import { useDrawerOpen } from "@/lib/pos-cash";
-import { isLow, qty, useStock, type StockItem } from "@/lib/pos-extras";
+import { isLow, qty, useStock, type StockItem, type StockMove } from "@/lib/pos-extras";
 import { LoadState, PageTitle, Panel, SetupNotice } from "./pos-shell";
 
 type MoveKind = "in" | "out" | "count";
@@ -23,6 +23,12 @@ const moveText: Record<MoveKind, { title: string; verb: string; label: string }>
   in: { title: "Received", verb: "received", label: "How much came in?" },
   out: { title: "Used", verb: "used", label: "How much was used or thrown away?" },
   count: { title: "Count", verb: "counted", label: "How much is in the store now?" },
+};
+const moveVerb: Record<StockMove["kind"], string> = {
+  in: "received",
+  out: "used",
+  count: "counted",
+  sale: "sold",
 };
 
 export function StockPage() {
@@ -44,8 +50,8 @@ export function StockPage() {
   return (
     <>
       <PageTitle
-        title="Kitchen stock"
-        sub="Fish, rice, oil and everything else in the store. Items at or below the alert level are shown in red."
+        title="Stock & shop"
+        sub="Kitchen store and things you sell, like water and soft drinks. Items for sale show under Shop in the restaurant and come off stock when paid."
         actions={
           <Button
             onClick={() => setEditing("new")}
@@ -101,6 +107,11 @@ export function StockPage() {
                           Alert at {qty(i.min_quantity)} {i.unit}
                           {!i.is_active && " · not in use"}
                         </p>
+                        {i.for_sale && (
+                          <p className="mt-1 inline-flex rounded-full bg-pos-teal-soft px-2 py-0.5 text-xs font-medium text-pos-ocean">
+                            For sale · {taka(i.sell_price_cents)} / {i.unit}
+                          </p>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -168,7 +179,7 @@ export function StockPage() {
                       <span className="min-w-0">
                         <span className="font-medium">{it?.name ?? "Item"}</span>{" "}
                         <span className="text-pos-muted">
-                          {moveText[m.kind].verb}
+                          {moveVerb[m.kind] ?? m.kind}
                           {m.note ? ` · ${m.note}` : ""} · {shortDateTime(m.created_at)}
                         </span>
                       </span>
@@ -199,16 +210,22 @@ function ItemDialog({ item, onClose }: { item: StockItem | "new" | null; onClose
   const [unit, setUnit] = useState("kg");
   const [min, setMin] = useState("");
   const [active, setActive] = useState(true);
+  const [forSale, setForSale] = useState(false);
+  const [price, setPrice] = useState("");
   useEffect(() => {
     if (!item) return;
     setName(existing?.name ?? "");
     setUnit(existing?.unit ?? "kg");
     setMin(existing ? qty(existing.min_quantity) : "");
     setActive(existing?.is_active ?? true);
+    setForSale(existing?.for_sale ?? false);
+    setPrice(existing?.for_sale ? String(existing.sell_price_cents / 100) : "");
   }, [item, existing]);
+  const priceCents = forSale ? parseTaka(price) : 0;
+  const priceOk = !forSale || (priceCents !== null && priceCents > 0);
   const minNum = min.trim() === "" ? 0 : Number(min);
-  const run = usePosAction(() =>
-    rpc(
+  const run = usePosAction(async () => {
+    const id = await rpc(
       supabase.rpc("pos_save_stock_item", {
         p_id: existing?.id ?? null,
         p_name: name.trim(),
@@ -216,8 +233,17 @@ function ItemDialog({ item, onClose }: { item: StockItem | "new" | null; onClose
         p_min_quantity: minNum,
         p_active: active,
       }),
-    ),
-  );
+    );
+    if (forSale || existing?.for_sale)
+      await rpc(
+        supabase.rpc("pos_set_stock_sale", {
+          p_item: id as string,
+          p_for_sale: forSale,
+          p_price_cents: forSale ? (priceCents ?? 0) : 0,
+        }),
+      );
+    return id;
+  });
   return (
     <Dialog open={Boolean(item)} onOpenChange={(o) => !o && !run.isPending && onClose()}>
       <DialogContent className="font-sans sm:max-w-sm">
@@ -265,6 +291,30 @@ function ItemDialog({ item, onClose }: { item: StockItem | "new" | null; onClose
             onChange={(e) => setMin(e.target.value)}
           />
         </div>
+        <div className="grid gap-2 rounded-lg border border-pos-line p-3">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={forSale}
+              onChange={(e) => setForSale(e.target.checked)}
+            />{" "}
+            Sell this item to guests
+          </label>
+          {forSale && (
+            <div className="grid gap-1.5">
+              <Label htmlFor="st-price">Selling price per {unit} (৳)</Label>
+              <Input
+                id="st-price"
+                inputMode="decimal"
+                className="h-11 text-base tabular-nums"
+                placeholder="40"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+              />
+              <p className="text-xs text-pos-muted">Shows under Shop on the restaurant screen.</p>
+            </div>
+          )}
+        </div>
         {existing && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />{" "}
@@ -274,7 +324,11 @@ function ItemDialog({ item, onClose }: { item: StockItem | "new" | null; onClose
         <Button
           className="h-11 bg-pos-ocean text-white hover:bg-pos-ocean/90"
           disabled={
-            name.trim().length < 1 || !Number.isFinite(minNum) || minNum < 0 || run.isPending
+            name.trim().length < 1 ||
+            !Number.isFinite(minNum) ||
+            minNum < 0 ||
+            !priceOk ||
+            run.isPending
           }
           onClick={() =>
             run.mutate(undefined, {

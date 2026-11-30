@@ -228,7 +228,7 @@ function Frame({ children }: { children: ReactNode }) {
     {
       section: "Restaurant",
       to: "/pos/stock",
-      label: "Kitchen stock",
+      label: "Stock & shop",
       short: "Stock",
       Icon: Package,
       active: pathname.startsWith("/pos/stock"),

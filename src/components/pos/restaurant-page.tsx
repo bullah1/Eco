@@ -54,6 +54,7 @@ import {
   ticketPlace,
   ticketTotal,
   unsentCount,
+  lineKey,
   useRestaurant,
   type MenuEntry,
   type Ticket,
@@ -147,10 +148,14 @@ export function RestaurantPage() {
 
   const lines = useMemo(() => {
     const byMenu = new Map<string, TicketItem>();
-    for (const i of ticket?.items ?? []) if (i.menu_item_id) byMenu.set(i.menu_item_id, i);
+    for (const i of ticket?.items ?? []) {
+      const k = lineKey(i);
+      if (k) byMenu.set(k, i);
+    }
     const out: (TicketItem & { localOnly?: boolean })[] = [];
     for (const i of ticket?.items ?? []) {
-      const qty = i.menu_item_id && i.menu_item_id in local ? local[i.menu_item_id]! : i.quantity;
+      const k = lineKey(i);
+      const qty = k && k in local ? local[k]! : i.quantity;
       if (qty > 0 || i.sent_qty > 0) out.push({ ...i, quantity: qty });
     }
     for (const [menuId, qty] of Object.entries(local)) {
@@ -159,7 +164,8 @@ export function RestaurantPage() {
       if (m)
         out.push({
           id: `local-${menuId}`,
-          menu_item_id: menuId,
+          menu_item_id: m.stock ? null : menuId,
+          stock_item_id: m.stock ? menuId : null,
           name: m.name,
           unit_price_cents: m.price_cents,
           quantity: qty,
@@ -178,11 +184,16 @@ export function RestaurantPage() {
     : sel?.kind === "table"
       ? (tables.find((t) => t.id === sel.tableId)?.name ?? "")
       : "";
-  const qtyOf = (menuId: string) => lines.find((l) => l.menu_item_id === menuId)?.quantity ?? 0;
-  const sentOf = (menuId: string) => lines.find((l) => l.menu_item_id === menuId)?.sent_qty ?? 0;
+  const qtyOf = (menuId: string) => lines.find((l) => lineKey(l) === menuId)?.quantity ?? 0;
+  const sentOf = (menuId: string) => lines.find((l) => lineKey(l) === menuId)?.sent_qty ?? 0;
 
   function setQty(m: Pick<MenuEntry, "id" | "name">, qty: number) {
     if (!sel) return;
+    const shopItem = menu.find((x) => x.id === m.id)?.stock;
+    if (shopItem && qty > shopItem.left) {
+      toast.error(`Only ${shopItem.left} ${shopItem.unit} of ${m.name} is in stock`);
+      return;
+    }
     const sent = sentOf(m.id);
     if (qty < sent && !isAdmin) {
       toast.error(`${m.name} × ${sent} already went to the kitchen. Only an admin can take it off`);
@@ -200,11 +211,17 @@ export function RestaurantPage() {
           setSel({ kind: "ticket", id: id! });
         }
         await rpc(
-          supabase.rpc("pos_ticket_set_item", {
-            p_ticket: id!,
-            p_menu_item: m.id,
-            p_quantity: qty,
-          }),
+          shopItem
+            ? supabase.rpc("pos_ticket_set_stock_item", {
+                p_ticket: id!,
+                p_item: m.id,
+                p_quantity: qty,
+              })
+            : supabase.rpc("pos_ticket_set_item", {
+                p_ticket: id!,
+                p_menu_item: m.id,
+                p_quantity: qty,
+              }),
         );
       })
       .catch((e) => {
@@ -240,7 +257,7 @@ export function RestaurantPage() {
       ]);
       const t = fresh?.tickets.find((x) => x.id === ticketRef.current);
       const items = (t?.items ?? [])
-        .filter((i) => i.quantity > i.sent_qty)
+        .filter((i) => !i.stock_item_id && i.quantity > i.sent_qty)
         .map((i) => ({ name: i.name, qty: i.quantity - i.sent_qty }));
       const kot = await rpc(supabase.rpc("pos_send_kot", { p_ticket: ticketRef.current }));
       toast.success(`Sent to the kitchen (${kot})`);
@@ -427,6 +444,13 @@ export function RestaurantPage() {
                         <span className="pr-6 text-[13px] font-medium leading-snug">{m.name}</span>
                         <span className="mt-1 text-[13px] font-semibold tabular-nums text-pos-ocean">
                           {taka(m.price_cents)}
+                          {m.stock && (
+                            <span
+                              className={`ml-1.5 text-[11px] font-normal ${m.stock.left - qty <= 0 ? "text-red-700" : "text-pos-muted"}`}
+                            >
+                              · {Math.max(0, m.stock.left - qty)} left
+                            </span>
+                          )}
                         </span>
                         {qty > 0 && (
                           <span className="absolute right-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-pos-ocean px-1.5 text-xs font-semibold text-white">
@@ -523,7 +547,10 @@ export function RestaurantPage() {
                                 · {l.sent_qty} in kitchen
                               </span>
                             )}
-                            {l.quantity > l.sent_qty && (
+                            {l.stock_item_id && (
+                              <span className="ml-1.5 text-pos-muted">· shop</span>
+                            )}
+                            {!l.stock_item_id && l.quantity > l.sent_qty && (
                               <span className="ml-1.5 text-pos-gold-deep">
                                 · {l.quantity - l.sent_qty} new
                               </span>
@@ -533,10 +560,8 @@ export function RestaurantPage() {
                         <button
                           type="button"
                           aria-label={`One less ${l.name}`}
-                          onClick={() =>
-                            setQty({ id: l.menu_item_id!, name: l.name }, l.quantity - 1)
-                          }
-                          disabled={!l.menu_item_id || l.quantity <= 0}
+                          onClick={() => setQty({ id: lineKey(l)!, name: l.name }, l.quantity - 1)}
+                          disabled={!lineKey(l) || l.quantity <= 0}
                           className="grid size-9 place-items-center rounded-md border border-pos-line disabled:opacity-30"
                         >
                           <Minus size={14} />
@@ -545,10 +570,8 @@ export function RestaurantPage() {
                         <button
                           type="button"
                           aria-label={`One more ${l.name}`}
-                          onClick={() =>
-                            setQty({ id: l.menu_item_id!, name: l.name }, l.quantity + 1)
-                          }
-                          disabled={!l.menu_item_id}
+                          onClick={() => setQty({ id: lineKey(l)!, name: l.name }, l.quantity + 1)}
+                          disabled={!lineKey(l)}
                           className="grid size-9 place-items-center rounded-md border border-pos-line disabled:opacity-30"
                         >
                           <Plus size={14} />

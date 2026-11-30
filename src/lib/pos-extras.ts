@@ -105,12 +105,14 @@ export type StockItem = {
   quantity: number;
   min_quantity: number;
   is_active: boolean;
+  for_sale: boolean;
+  sell_price_cents: number;
   updated_at: string;
 };
 export type StockMove = {
   id: string;
   item_id: string;
-  kind: "in" | "out" | "count";
+  kind: "in" | "out" | "count" | "sale";
   change: number;
   quantity_after: number;
   note: string;

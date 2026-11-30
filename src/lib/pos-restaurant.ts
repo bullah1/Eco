@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 export type TicketItem = {
   id: string;
   menu_item_id: string | null;
+  /** Set for shop items sold from stock; these never go to the kitchen. */
+  stock_item_id?: string | null;
   name: string;
   unit_price_cents: number;
   quantity: number;
@@ -32,14 +34,23 @@ export type MenuEntry = {
   category: string;
   price_cents: number;
   sort_order: number;
+  /** Shop item sold from stock: how many are left. */
+  stock?: { left: number; unit: string };
 };
+
+export const SHOP_CATEGORY = "Shop";
+
+/** The id a line is keyed by: the dish, or the stock item for shop lines. */
+export const lineKey = (i: Pick<TicketItem, "menu_item_id" | "stock_item_id">) =>
+  i.menu_item_id ?? i.stock_item_id ?? null;
 
 export const ticketTotal = (items: Pick<TicketItem, "quantity" | "unit_price_cents">[]) =>
   items.reduce((s, i) => s + i.quantity * i.unit_price_cents, 0);
 
 /** Dishes added since the last time the order went to the kitchen. */
-export const unsentCount = (items: Pick<TicketItem, "quantity" | "sent_qty">[]) =>
-  items.reduce((s, i) => s + Math.max(0, i.quantity - i.sent_qty), 0);
+export const unsentCount = (
+  items: (Pick<TicketItem, "quantity" | "sent_qty"> & { stock_item_id?: string | null })[],
+) => items.reduce((s, i) => s + (i.stock_item_id ? 0 : Math.max(0, i.quantity - i.sent_qty)), 0);
 
 export function minutesSince(iso: string, now: number = Date.now()) {
   return Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000));
@@ -75,7 +86,7 @@ export function useRestaurant(enabled = true) {
     enabled,
     refetchInterval: 15_000,
     queryFn: async () => {
-      const [tables, tickets, menu] = await Promise.all([
+      const [tables, tickets, menu, shop] = await Promise.all([
         supabase
           .from("restaurant_tables")
           .select("id, name, sort_order, is_active")
@@ -84,7 +95,7 @@ export function useRestaurant(enabled = true) {
         supabase
           .from("restaurant_tickets")
           .select(
-            "id, ticket_no, table_id, label, note, guest_phone, status, opened_at, restaurant_ticket_items(id, menu_item_id, name, unit_price_cents, quantity, sent_qty, created_at)",
+            "id, ticket_no, table_id, label, note, guest_phone, status, opened_at, restaurant_ticket_items(id, menu_item_id, stock_item_id, name, unit_price_cents, quantity, sent_qty, created_at)",
           )
           .eq("status", "open")
           .order("opened_at"),
@@ -93,8 +104,25 @@ export function useRestaurant(enabled = true) {
           .select("id, name, category, price_cents, sort_order")
           .eq("is_available", true)
           .order("sort_order"),
+        supabase
+          .from("stock_items")
+          .select("id, name, unit, quantity, sell_price_cents")
+          .eq("for_sale", true)
+          .eq("is_active", true)
+          .order("name"),
       ]);
       for (const r of [tables, tickets, menu]) if (r.error) throw r.error;
+      // Shop items are optional: older databases without the columns just show no shop.
+      const shopItems: MenuEntry[] = shop.error
+        ? []
+        : (shop.data ?? []).map((s, k) => ({
+            id: s.id,
+            name: s.name,
+            category: SHOP_CATEGORY,
+            price_cents: s.sell_price_cents,
+            sort_order: 1_000_000 + k,
+            stock: { left: Number(s.quantity), unit: s.unit },
+          }));
       return {
         tables: (tables.data ?? []) as RestTable[],
         tickets: (tickets.data ?? []).map(({ restaurant_ticket_items, ...t }) => ({
@@ -104,7 +132,7 @@ export function useRestaurant(enabled = true) {
             .slice()
             .sort((a, b) => a.created_at.localeCompare(b.created_at)),
         })) as Ticket[],
-        menu: (menu.data ?? []) as MenuEntry[],
+        menu: [...((menu.data ?? []) as MenuEntry[]), ...shopItems],
       };
     },
   });

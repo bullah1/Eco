@@ -256,31 +256,37 @@ export type Database = {
       stock_items: {
         Row: {
           created_at: string
+          for_sale: boolean
           id: string
           is_active: boolean
           min_quantity: number
           name: string
           quantity: number
+          sell_price_cents: number
           unit: string
           updated_at: string
         }
         Insert: {
           created_at?: string
+          for_sale?: boolean
           id?: string
           is_active?: boolean
           min_quantity?: number
           name: string
           quantity?: number
+          sell_price_cents?: number
           unit: string
           updated_at?: string
         }
         Update: {
           created_at?: string
+          for_sale?: boolean
           id?: string
           is_active?: boolean
           min_quantity?: number
           name?: string
           quantity?: number
+          sell_price_cents?: number
           unit?: string
           updated_at?: string
         }
@@ -851,6 +857,7 @@ export type Database = {
           name: string
           quantity: number
           sent_qty: number
+          stock_item_id: string | null
           ticket_id: string
           unit_price_cents: number
         }
@@ -861,6 +868,7 @@ export type Database = {
           name: string
           quantity: number
           sent_qty?: number
+          stock_item_id?: string | null
           ticket_id: string
           unit_price_cents: number
         }
@@ -871,6 +879,7 @@ export type Database = {
           name?: string
           quantity?: number
           sent_qty?: number
+          stock_item_id?: string | null
           ticket_id?: string
           unit_price_cents?: number
         }
@@ -1381,6 +1390,8 @@ export type Database = {
       pos_ticket_charge_room: { Args: { p_account: string; p_ticket: string }; Returns: number }
       pos_ticket_pay: { Args: { p_method: string; p_reference: string; p_ticket: string }; Returns: number }
       pos_ticket_set_item: { Args: { p_menu_item: string; p_quantity: number; p_ticket: string }; Returns: undefined }
+      pos_ticket_set_stock_item: { Args: { p_item: string; p_quantity: number; p_ticket: string }; Returns: undefined }
+      pos_set_stock_sale: { Args: { p_for_sale: boolean; p_item: string; p_price_cents: number }; Returns: undefined }
       pos_ticket_set_note: { Args: { p_label: string; p_note: string; p_ticket: string }; Returns: undefined }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
       pos_add_charge: {

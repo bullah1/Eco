@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { groupMenu, minutesSince, ticketPlace, ticketTotal, unsentCount } from "./pos-restaurant";
+import {
+  groupMenu,
+  lineKey,
+  minutesSince,
+  ticketPlace,
+  ticketTotal,
+  unsentCount,
+} from "./pos-restaurant";
 
 describe("restaurant tickets", () => {
   const items = [
@@ -38,5 +45,20 @@ describe("restaurant tickets", () => {
   });
   it("counts minutes waiting", () => {
     expect(minutesSince("2026-11-24T10:00:00Z", Date.parse("2026-11-24T10:17:40Z"))).toBe(17);
+  });
+});
+
+describe("shop items", () => {
+  it("never count as new for the kitchen", () => {
+    expect(
+      unsentCount([
+        { quantity: 2, sent_qty: 0 },
+        { quantity: 3, sent_qty: 0, stock_item_id: "water" },
+      ]),
+    ).toBe(2);
+  });
+  it("are keyed by the stock item", () => {
+    expect(lineKey({ menu_item_id: null, stock_item_id: "water" })).toBe("water");
+    expect(lineKey({ menu_item_id: "dal", stock_item_id: null })).toBe("dal");
   });
 });
