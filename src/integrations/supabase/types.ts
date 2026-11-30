@@ -965,7 +965,9 @@ export type Database = {
           amount_cents: number
           created_at: string
           id: string
+          kind: string
           method: string
+          note: string
           received_by: string | null
           reference: string
           shift_id: string | null
@@ -979,6 +981,7 @@ export type Database = {
           created_at?: string
           id?: string
           method: string
+          note?: string
           received_by?: string | null
           reference?: string
           shift_id?: string | null
@@ -991,7 +994,9 @@ export type Database = {
           amount_cents?: number
           created_at?: string
           id?: string
+          kind?: string
           method?: string
+          note?: string
           received_by?: string | null
           reference?: string
           shift_id?: string | null
@@ -1033,6 +1038,7 @@ export type Database = {
           menu_item_id: string | null
           name: string
           quantity: number
+          returned_qty: number
           sent_qty: number
           stock_item_id: string | null
           ticket_id: string
@@ -1044,6 +1050,7 @@ export type Database = {
           menu_item_id?: string | null
           name: string
           quantity: number
+          returned_qty?: number
           sent_qty?: number
           stock_item_id?: string | null
           ticket_id: string
@@ -1055,6 +1062,7 @@ export type Database = {
           menu_item_id?: string | null
           name?: string
           quantity?: number
+          returned_qty?: number
           sent_qty?: number
           stock_item_id?: string | null
           ticket_id?: string
@@ -1077,6 +1085,7 @@ export type Database = {
           closed_at: string | null
           closed_by: string | null
           guest_phone: string
+          discount_cents: number
           id: string
           label: string
           note: string
@@ -1092,6 +1101,7 @@ export type Database = {
           closed_at?: string | null
           closed_by?: string | null
           guest_phone?: string
+          discount_cents?: number
           id?: string
           label?: string
           note?: string
@@ -1107,6 +1117,7 @@ export type Database = {
           closed_at?: string | null
           closed_by?: string | null
           guest_phone?: string
+          discount_cents?: number
           id?: string
           label?: string
           note?: string
@@ -1620,6 +1631,16 @@ export type Database = {
         Returns: string
       }
       pos_void_supplier_payment: { Args: { p_payment: string; p_reason: string }; Returns: undefined }
+      pos_ticket_set_discount: { Args: { p_discount_cents: number; p_ticket: string }; Returns: undefined }
+      pos_ticket_pay_parts: { Args: { p_parts: Json; p_ticket: string }; Returns: number }
+      pos_ticket_return: {
+        Args: { p_lines: Json; p_method: string; p_reason: string; p_ticket: string }
+        Returns: number
+      }
+      pos_best_sellers: {
+        Args: { p_days?: number }
+        Returns: { menu_item_id: string | null; sold: number; stock_item_id: string | null }[]
+      }
       pos_stock_purchase: {
         Args: {
           p_date: string

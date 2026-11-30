@@ -24,6 +24,8 @@ export type Ticket = {
   guest_phone: string;
   status: "open" | "paid" | "charged" | "cancelled";
   opened_at: string;
+  /** Amount off the whole order. */
+  discount_cents: number;
   items: TicketItem[];
 };
 
@@ -110,7 +112,7 @@ export function useRestaurant(enabled = true) {
         supabase
           .from("restaurant_tickets")
           .select(
-            "id, ticket_no, table_id, label, note, guest_phone, status, opened_at, restaurant_ticket_items(id, menu_item_id, stock_item_id, name, unit_price_cents, quantity, sent_qty, created_at)",
+            "id, ticket_no, table_id, label, note, guest_phone, status, opened_at, discount_cents, restaurant_ticket_items(id, menu_item_id, stock_item_id, name, unit_price_cents, quantity, sent_qty, created_at)",
           )
           .eq("status", "open")
           .order("opened_at"),
@@ -143,6 +145,7 @@ export function useRestaurant(enabled = true) {
         tickets: (tickets.data ?? []).map(({ restaurant_ticket_items, ...t }) => ({
           ...t,
           status: t.status as Ticket["status"],
+          discount_cents: Number(t.discount_cents ?? 0),
           items: ((restaurant_ticket_items ?? []) as TicketItem[])
             .slice()
             .sort((a, b) => a.created_at.localeCompare(b.created_at)),
@@ -225,6 +228,103 @@ export function useKitchen(enabled = true) {
           items: (service_order_items ?? []) as { name: string; quantity: number }[],
         })) as WebKitchenOrder[],
       };
+    },
+  });
+}
+
+/** What the guest pays: the items minus the discount, never below zero. */
+export const ticketDue = (
+  items: Pick<TicketItem, "quantity" | "unit_price_cents">[],
+  discountCents: number,
+) => Math.max(0, ticketTotal(items) - discountCents);
+
+/** Rank of each dish or shop item by how much it sold in the last 30 days (0 = best). */
+export function useBestSellers(enabled = true) {
+  return useQuery({
+    queryKey: ["pos", "best-sellers"],
+    enabled,
+    staleTime: 10 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("pos_best_sellers", { p_days: 30 });
+      if (error) return new Map<string, number>();
+      const rank = new Map<string, number>();
+      (data ?? []).forEach((r, i) => {
+        const k = r.menu_item_id ?? r.stock_item_id;
+        if (k && !rank.has(k)) rank.set(k, i);
+      });
+      return rank;
+    },
+  });
+}
+
+/** Best sellers first, then the usual menu order. */
+export function sortByBest<T extends { id: string; sort_order: number }>(
+  list: T[],
+  rank: Map<string, number>,
+) {
+  return [...list].sort(
+    (a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9) || a.sort_order - b.sort_order,
+  );
+}
+
+export type KnownCustomer = {
+  key: string;
+  name: string;
+  phone: string;
+  visits: number;
+  last: string;
+};
+
+/** Customers we have seen, by mobile number: bills opened plus POS orders paid with a number. */
+export function knownCustomers(
+  bills: { guest_name: string; guest_phone: string; opened_at: string }[],
+  orders: { label: string; guest_phone: string; closed_at: string | null }[],
+  keyOf: (phone: string) => string,
+): KnownCustomer[] {
+  const by = new Map<string, KnownCustomer>();
+  const add = (name: string, phone: string, at: string) => {
+    const key = keyOf(phone);
+    if (key.length < 7) return;
+    const c = by.get(key);
+    if (!c) by.set(key, { key, name: name.trim(), phone: phone.trim(), visits: 1, last: at });
+    else {
+      c.visits += 1;
+      if (at > c.last) {
+        c.last = at;
+        if (name.trim()) c.name = name.trim();
+        c.phone = phone.trim();
+      } else if (!c.name && name.trim()) c.name = name.trim();
+    }
+  };
+  for (const b of bills) add(b.guest_name, b.guest_phone, b.opened_at);
+  for (const o of orders) if (o.closed_at) add(o.label, o.guest_phone, o.closed_at);
+  return [...by.values()].sort((a, b) => b.last.localeCompare(a.last));
+}
+
+export function useKnownCustomers(keyOf: (phone: string) => string, enabled = true) {
+  return useQuery({
+    queryKey: ["pos", "known-customers"],
+    enabled,
+    staleTime: 2 * 60_000,
+    queryFn: async () => {
+      const [bills, orders] = await Promise.all([
+        supabase
+          .from("stay_accounts")
+          .select("guest_name, guest_phone, opened_at")
+          .neq("guest_phone", "")
+          .order("opened_at", { ascending: false })
+          .limit(5000),
+        supabase
+          .from("restaurant_tickets")
+          .select("label, guest_phone, closed_at")
+          .eq("status", "paid")
+          .neq("guest_phone", "")
+          .order("closed_at", { ascending: false })
+          .limit(5000),
+      ]);
+      if (bills.error) throw bills.error;
+      if (orders.error) throw orders.error;
+      return knownCustomers(bills.data ?? [], orders.data ?? [], keyOf);
     },
   });
 }

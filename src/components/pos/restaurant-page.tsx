@@ -3,6 +3,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ChefHat,
+  LayoutGrid,
+  List,
+  PauseCircle,
+  Undo2,
   LoaderCircle,
   Minus,
   MoreHorizontal,
@@ -53,6 +57,10 @@ import {
   ticketTotal,
   lineKey,
   goesToKitchen,
+  ticketDue,
+  sortByBest,
+  useBestSellers,
+  useKnownCustomers,
   useRestaurant,
   type MenuEntry,
   type Ticket,
@@ -95,11 +103,19 @@ export function RestaurantPage() {
   const [custName, setCustName] = useState("");
   const accounts = useAccounts();
   const searchRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const best = useBestSellers();
+  const known = useKnownCustomers(phoneKey);
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [hideOut, setHideOut] = useState(false);
+  const [discText, setDiscText] = useState("");
+  const [custOpen, setCustOpen] = useState(false);
+  const [returning, setReturning] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string | null>(null);
   const [local, setLocal] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
-  const [dialog, setDialog] = useState<"pay" | "room" | "cancel" | "note" | "counter" | null>(null);
+  const [dialog, setDialog] = useState<"pay" | "room" | "cancel" | "note" | null>(null);
   const [printDoc, setPrintDoc] = useState<PrintDoc>(null);
   const [autoPrint, setAutoPrint] = useState(true);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -109,6 +125,9 @@ export function RestaurantPage() {
   useEffect(() => {
     try {
       setAutoPrint(window.localStorage.getItem(AUTO_PRINT_KEY) !== "0");
+      const v = window.localStorage.getItem("pos-view");
+      if (v === "list" || v === "grid") setView(v);
+      setHideOut(window.localStorage.getItem("pos-hide-out") === "1");
     } catch {
       /* storage unavailable */
     }
@@ -150,6 +169,7 @@ export function RestaurantPage() {
     if (sel?.kind === "new") return;
     setCustPhone(ticket?.guest_phone ?? "");
     setCustName(ticket?.label ?? "");
+    setDiscText(ticket?.discount_cents ? String(ticket.discount_cents / 100) : "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticketId, selKey]);
 
@@ -165,6 +185,7 @@ export function RestaurantPage() {
     setSel(NEW_SALE);
     setCustPhone("");
     setCustName("");
+    setDiscText("");
     setSearch("");
     window.setTimeout(() => searchRef.current?.focus(), 0);
   }
@@ -237,7 +258,79 @@ export function RestaurantPage() {
     return out;
   }, [ticket, local, menu]);
 
-  const total = ticketTotal(lines);
+  const subtotal = ticketTotal(lines);
+  const discount = Math.min(ticket?.discount_cents ?? 0, subtotal);
+  const total = Math.max(0, subtotal - discount);
+  const knownCust = custKey.length >= 7 ? known.data?.find((c) => c.key === custKey) : undefined;
+  const custQuery = custPhone.trim() || custName.trim();
+  const suggestions =
+    custOpen && custQuery.length >= 2
+      ? (known.data ?? [])
+          .filter((c) => {
+            const d = custPhone.replace(/\D/g, "");
+            return (
+              (d.length >= 3 && c.key.includes(phoneKey(custPhone))) ||
+              (!custPhone.trim() &&
+                custName.trim().length >= 2 &&
+                c.name.toLowerCase().includes(custName.trim().toLowerCase()))
+            );
+          })
+          .filter((c) => c.key !== custKey)
+          .slice(0, 6)
+      : [];
+
+  async function saveDiscount() {
+    const id = ticketRef.current;
+    if (!id) return;
+    const t = tickets.find((x) => x.id === id);
+    const cents = discText.trim() === "" || Number(discText) === 0 ? 0 : parseTaka(discText);
+    if (cents === null) {
+      toast.error("Check the discount");
+      return;
+    }
+    if (cents === (t?.discount_cents ?? 0)) return;
+    try {
+      await queue.current;
+      await rpc(supabase.rpc("pos_ticket_set_discount", { p_ticket: id, p_discount_cents: cents }));
+      await queryClient.invalidateQueries({ queryKey: ["pos", "restaurant"] });
+    } catch (e) {
+      toast.error(posError(e));
+      setDiscText(t?.discount_cents ? String(t.discount_cents / 100) : "");
+    }
+  }
+
+  function holdSale() {
+    if (!ticket) return newSale();
+    toast.success(`${ticket.ticket_no} is on hold. Open it again from the top row.`);
+    newSale();
+  }
+
+  async function openPay() {
+    if (!ticket || subtotal <= 0) return;
+    await saveCustomer();
+    await saveDiscount();
+    await afterQueue();
+    setDialog("pay");
+  }
+
+  // Keyboard: F2 search, F4 customer, F9 pay.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (dialog || returning) return;
+      if (e.key === "F2") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === "F4") {
+        e.preventDefault();
+        phoneRef.current?.focus();
+      } else if (e.key === "F9") {
+        e.preventDefault();
+        void openPay();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   const newCount = lines
     .filter((l) => goesToKitchen(l, menu))
     .reduce((s, l) => s + Math.max(0, l.quantity - l.sent_qty), 0);
@@ -350,10 +443,14 @@ export function RestaurantPage() {
   const categories = useMemo(() => groupMenu(menu).map(([c]) => c), [menu]);
   const shownMenu = useMemo(() => {
     const groups = groupMenu(menu, search);
-    return (category && !search ? groups.filter(([c]) => c === category) : groups).flatMap(
+    let list = (category && !search ? groups.filter(([c]) => c === category) : groups).flatMap(
       ([, l]) => l,
     );
-  }, [menu, search, category]);
+    if (hideOut) list = list.filter((m) => !m.stock || m.stock.left > 0);
+    // Best sellers first on "All", like a shop counter.
+    if (!category && !search && best.data) list = sortByBest(list, best.data);
+    return list;
+  }, [menu, search, category, hideOut, best.data]);
 
   const counterTickets = tickets.filter((t) => !t.table_id);
 
@@ -364,21 +461,32 @@ export function RestaurantPage() {
           title="POS"
           sub="Food, drinks, shop items and services in one bill. Add the customer's mobile number to put it on their bill."
           actions={
-            <label className="flex items-center gap-2 text-xs text-pos-muted">
-              <input
-                type="checkbox"
-                checked={autoPrint}
-                onChange={(e) => {
-                  setAutoPrint(e.target.checked);
-                  try {
-                    window.localStorage.setItem(AUTO_PRINT_KEY, e.target.checked ? "1" : "0");
-                  } catch {
-                    /* ignore */
-                  }
-                }}
-              />
-              Print kitchen slip when sending
-            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              {isAdmin && (
+                <Button
+                  variant="outline"
+                  className="h-10 gap-1.5"
+                  onClick={() => setReturning(true)}
+                >
+                  <Undo2 size={15} /> Return
+                </Button>
+              )}
+              <label className="flex items-center gap-2 text-xs text-pos-muted">
+                <input
+                  type="checkbox"
+                  checked={autoPrint}
+                  onChange={(e) => {
+                    setAutoPrint(e.target.checked);
+                    try {
+                      window.localStorage.setItem(AUTO_PRINT_KEY, e.target.checked ? "1" : "0");
+                    } catch {
+                      /* ignore */
+                    }
+                  }}
+                />
+                Print kitchen slip when sending
+              </label>
+            </div>
           }
         />
         <LoadState isLoading={q.isLoading} error={q.error} retry={() => void q.refetch()} />
@@ -414,7 +522,9 @@ export function RestaurantPage() {
                     <span className="max-w-[160px] truncate font-medium">
                       {ticketPlace(t, tables)}
                     </span>
-                    <span className="tabular-nums opacity-80">{taka(ticketTotal(t.items))}</span>
+                    <span className="tabular-nums opacity-80">
+                      {taka(ticketDue(t.items, t.discount_cents))}
+                    </span>
                   </button>
                 ))
               )}
@@ -431,7 +541,7 @@ export function RestaurantPage() {
                     <input
                       ref={searchRef}
                       aria-label="Search items"
-                      placeholder="Search food, drinks, shop, services"
+                      placeholder="Search or scan (F2)"
                       className="min-w-0 flex-1 bg-transparent text-base text-pos-ink outline-none sm:text-sm"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
@@ -445,6 +555,60 @@ export function RestaurantPage() {
                       }}
                     />
                   </label>
+                  <span className="hidden text-[11px] text-pos-muted md:inline">
+                    Enter add · F4 customer · F9 pay
+                  </span>
+                  <div className="ml-auto flex items-center gap-2">
+                    <label className="flex items-center gap-1.5 text-xs text-pos-muted">
+                      <input
+                        type="checkbox"
+                        checked={hideOut}
+                        onChange={(e) => {
+                          setHideOut(e.target.checked);
+                          try {
+                            window.localStorage.setItem(
+                              "pos-hide-out",
+                              e.target.checked ? "1" : "0",
+                            );
+                          } catch {
+                            /* ignore */
+                          }
+                        }}
+                      />
+                      Hide out of stock
+                    </label>
+                    <div
+                      className="flex rounded-lg border border-pos-line p-0.5"
+                      role="radiogroup"
+                      aria-label="View"
+                    >
+                      {(
+                        [
+                          ["grid", LayoutGrid, "Grid"],
+                          ["list", List, "List"],
+                        ] as const
+                      ).map(([v, Icon, label]) => (
+                        <button
+                          key={v}
+                          type="button"
+                          role="radio"
+                          aria-checked={view === v}
+                          aria-label={label}
+                          onClick={() => {
+                            setView(v);
+                            try {
+                              window.localStorage.setItem("pos-view", v);
+                            } catch {
+                              /* ignore */
+                            }
+                          }}
+                          className={`grid size-8 place-items-center rounded-md ${view === v ? "bg-pos-ocean text-white" : "text-pos-muted"}`}
+                        >
+                          <Icon size={15} />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
                 <div
                   className="mt-3 flex gap-1.5 overflow-x-auto pb-1"
@@ -468,8 +632,56 @@ export function RestaurantPage() {
                   <p className="mt-4 text-sm text-pos-muted">
                     No dishes on the menu. Add them in the admin panel under Menu.
                   </p>
+                ) : view === "list" ? (
+                  <ul className="mt-3 divide-y divide-pos-line rounded-lg border border-pos-line">
+                    {!category && !search && (best.data?.size ?? 0) > 0 && (
+                      <li className="bg-pos-ground/60 px-3 py-1.5 text-[11px] text-pos-muted">
+                        Best sellers first
+                      </li>
+                    )}
+                    {shownMenu.map((m) => {
+                      const qty = qtyOf(m.id);
+                      const out = m.stock ? m.stock.left - qty <= 0 : false;
+                      return (
+                        <li key={m.id}>
+                          <button
+                            type="button"
+                            onClick={() => setQty(m, qty + 1)}
+                            className={`flex w-full items-center gap-3 px-3 py-2 text-left ${qty > 0 ? "bg-pos-teal-soft/50" : "hover:bg-pos-ground"}`}
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[13.5px] font-medium">
+                                {m.name}
+                              </span>
+                              <span className="text-[11px] text-pos-muted">{m.category}</span>
+                            </span>
+                            {m.stock && (
+                              <span
+                                className={`text-xs tabular-nums ${out ? "text-red-700" : "text-pos-muted"}`}
+                              >
+                                {Math.max(0, m.stock.left - qty)} {m.stock.unit}
+                              </span>
+                            )}
+                            <span className="w-16 text-right text-sm font-semibold tabular-nums text-pos-ocean">
+                              {taka(m.price_cents)}
+                            </span>
+                            {qty > 0 && (
+                              <span className="grid h-6 min-w-6 place-items-center rounded-full bg-pos-ocean px-1.5 text-xs font-semibold text-white">
+                                {qty}
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 ) : (
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                    {!category && !search && (best.data?.size ?? 0) > 0 && (
+                      <p className="col-span-full -mb-1 text-[11px] text-pos-muted">
+                        Best sellers first
+                      </p>
+                    )}
                     {shownMenu.map((m) => {
                       const qty = qtyOf(m.id);
                       return (
@@ -582,24 +794,68 @@ export function RestaurantPage() {
                     <div className="mt-3 grid gap-2 rounded-lg border border-pos-line bg-pos-ground/50 p-2.5">
                       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
                         <Input
+                          ref={phoneRef}
                           aria-label="Customer mobile number"
-                          placeholder="Mobile number"
+                          placeholder="Mobile (F4)"
                           inputMode="tel"
                           className="h-10 bg-white text-base tabular-nums sm:text-sm"
                           value={custPhone}
-                          onChange={(e) => setCustPhone(e.target.value)}
-                          onBlur={() => void saveCustomer()}
+                          onFocus={() => setCustOpen(true)}
+                          onChange={(e) => {
+                            setCustPhone(e.target.value);
+                            setCustOpen(true);
+                          }}
+                          onBlur={() => {
+                            window.setTimeout(() => setCustOpen(false), 150);
+                            void saveCustomer();
+                          }}
                         />
                         <Input
                           aria-label="Customer name"
-                          placeholder={custBill ? custBill.guest_name : "Name (optional)"}
+                          placeholder={
+                            custBill ? custBill.guest_name : knownCust?.name || "Name (optional)"
+                          }
                           className="h-10 bg-white text-base sm:text-sm"
                           value={custName}
                           maxLength={60}
-                          onChange={(e) => setCustName(e.target.value)}
-                          onBlur={() => void saveCustomer()}
+                          onFocus={() => setCustOpen(true)}
+                          onChange={(e) => {
+                            setCustName(e.target.value);
+                            setCustOpen(true);
+                          }}
+                          onBlur={() => {
+                            window.setTimeout(() => setCustOpen(false), 150);
+                            void saveCustomer();
+                          }}
                         />
                       </div>
+                      {suggestions.length > 0 && (
+                        <ul className="divide-y divide-pos-line overflow-hidden rounded-md border border-pos-line bg-white">
+                          {suggestions.map((c) => (
+                            <li key={c.key}>
+                              <button
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => {
+                                  setCustPhone(c.phone);
+                                  setCustName(c.name);
+                                  setCustOpen(false);
+                                  window.setTimeout(() => void saveCustomer(), 0);
+                                }}
+                                className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-pos-ground"
+                              >
+                                <span className="min-w-0 truncate">
+                                  <span className="font-medium tabular-nums">{c.phone}</span>{" "}
+                                  <span className="text-pos-muted">{c.name}</span>
+                                </span>
+                                <span className="shrink-0 rounded-full bg-pos-gold/25 px-1.5 py-0.5 text-[10.5px] font-medium text-pos-gold-deep">
+                                  {c.visits} {c.visits === 1 ? "visit" : "visits"}
+                                </span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       {custBill ? (
                         <p className="flex items-center gap-1.5 text-xs text-pos-teal">
                           <UserRound size={13} />
@@ -609,7 +865,16 @@ export function RestaurantPage() {
                             {custBill.account_no} open
                           </span>
                         </p>
-                      ) : custPhone.trim() && !phoneOk(custPhone) ? (
+                      ) : knownCust ? (
+                        <p className="flex items-center gap-1.5 text-xs text-pos-teal">
+                          <UserRound size={13} />
+                          <span className="truncate">
+                            {knownCust.name || "Known customer"} · {knownCust.visits}{" "}
+                            {knownCust.visits === 1 ? "visit" : "visits"} · last{" "}
+                            {shortDateTime(knownCust.last)}
+                          </span>
+                        </p>
+                      ) : custPhone.replace(/\D/g, "").length >= 11 && !phoneOk(custPhone) ? (
                         <p className="text-xs text-red-700">Check the mobile number</p>
                       ) : (
                         <p className="text-xs text-pos-muted">
@@ -680,43 +945,72 @@ export function RestaurantPage() {
                     </ul>
 
                     <div className="mt-3 border-t border-pos-line pt-3">
-                      <p className="flex items-baseline justify-between">
+                      <p className="flex items-baseline justify-between text-sm">
+                        <span className="text-pos-muted">Subtotal</span>
+                        <span className="tabular-nums">{taka(subtotal)}</span>
+                      </p>
+                      <div className="mt-1 flex items-center justify-between gap-2 text-sm">
+                        <label htmlFor="pos-discount" className="text-pos-muted">
+                          Discount (৳)
+                        </label>
+                        <Input
+                          id="pos-discount"
+                          inputMode="decimal"
+                          placeholder="0"
+                          disabled={!ticket}
+                          className="h-9 w-28 bg-white text-right text-base tabular-nums sm:text-sm"
+                          value={discText}
+                          onChange={(e) => setDiscText(e.target.value)}
+                          onBlur={() => void saveDiscount()}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                          }}
+                        />
+                      </div>
+                      <p className="mt-1 flex items-baseline justify-between">
                         <span className="text-sm text-pos-muted">Total</span>
                         <span className="font-display text-[30px] leading-tight tabular-nums text-pos-ocean">
                           {taka(total)}
                         </span>
                       </p>
-                      <Button
-                        onClick={() => void sendKot()}
-                        disabled={busy || newCount === 0}
-                        className="mt-2 h-11 w-full gap-2 border border-pos-ocean bg-white font-semibold text-pos-ocean hover:bg-pos-ground"
-                      >
-                        {busy ? (
-                          <LoaderCircle size={16} className="animate-spin" />
-                        ) : (
-                          <ChefHat size={16} />
-                        )}
-                        {newCount > 0 ? `Send ${newCount} to kitchen` : "Kitchen is up to date"}
-                      </Button>
+                      <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                        <Button
+                          onClick={() => void sendKot()}
+                          disabled={busy || newCount === 0}
+                          className="h-11 w-full gap-2 border border-pos-ocean bg-white font-semibold text-pos-ocean hover:bg-pos-ground"
+                        >
+                          {busy ? (
+                            <LoaderCircle size={16} className="animate-spin" />
+                          ) : (
+                            <ChefHat size={16} />
+                          )}
+                          {newCount > 0 ? `Send ${newCount} to kitchen` : "Kitchen is up to date"}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={holdSale}
+                          disabled={!ticket}
+                          className="h-11 gap-1.5"
+                        >
+                          <PauseCircle size={16} /> Hold
+                        </Button>
+                      </div>
                       <div className="mt-2 grid grid-cols-2 gap-2">
                         <Button
-                          onClick={() =>
-                            void saveCustomer()
-                              .then(afterQueue)
-                              .then(() => setDialog("pay"))
-                          }
-                          disabled={!ticket || total <= 0}
+                          onClick={() => void openPay()}
+                          disabled={!ticket || subtotal <= 0}
                           className="h-12 gap-1.5 bg-pos-ocean font-semibold text-white hover:bg-pos-ocean/90"
                         >
-                          <Wallet size={16} /> Pay now
+                          <Wallet size={16} /> Pay now (F9)
                         </Button>
                         <Button
                           onClick={() =>
                             void saveCustomer()
+                              .then(saveDiscount)
                               .then(afterQueue)
                               .then(() => setDialog("room"))
                           }
-                          disabled={!ticket || total <= 0}
+                          disabled={!ticket || subtotal <= 0}
                           className="h-12 gap-1.5 bg-pos-gold font-semibold text-pos-ocean hover:bg-pos-gold/85"
                         >
                           <UserRound size={16} /> To customer bill
@@ -752,14 +1046,14 @@ export function RestaurantPage() {
             open={dialog === "pay"}
             onClose={() => setDialog(null)}
             ticket={ticket}
-            total={ticketTotal(ticket.items)}
+            total={ticketDue(ticket.items, ticket.discount_cents)}
             onPaid={(method) => {
               setPrintDoc({
                 type: "receipt",
                 ticketNo: ticket.ticket_no,
                 place,
                 items: ticket.items,
-                total: ticketTotal(ticket.items),
+                total: ticketDue(ticket.items, ticket.discount_cents),
                 method,
                 at: new Date().toISOString(),
               });
@@ -770,7 +1064,7 @@ export function RestaurantPage() {
             open={dialog === "room"}
             onClose={() => setDialog(null)}
             ticket={ticket}
-            total={ticketTotal(ticket.items)}
+            total={ticketDue(ticket.items, ticket.discount_cents)}
             onDone={newSale}
           />
           <CancelDialog
@@ -782,6 +1076,7 @@ export function RestaurantPage() {
           <NoteDialog open={dialog === "note"} onClose={() => setDialog(null)} ticket={ticket} />
         </>
       )}
+      <ReturnDialog open={returning} onClose={() => setReturning(false)} />
     </>
   );
 }
@@ -803,70 +1098,240 @@ function PayDialog({
   const [ref, setRef] = useState("");
   const [given, setGiven] = useState("");
   const [problem, setProblem] = useState("");
+  // Split payment: several methods that add up to the bill.
+  const [split, setSplit] = useState(false);
+  const [parts, setParts] = useState<{ method: PaymentMethod; amount: string; ref: string }[]>([]);
   useEffect(() => {
     if (open) {
       setMethod("cash");
       setRef("");
       setGiven("");
       setProblem("");
+      setSplit(false);
+      setParts([
+        { method: "bkash", amount: "", ref: "" },
+        { method: "cash", amount: "", ref: "" },
+      ]);
     }
   }, [open]);
   const m = paymentMethods.find((p) => p.id === method)!;
   const change = method === "cash" ? changeDue(parseTaka(given), total) : 0;
-  const givenShort = method === "cash" && given && (parseTaka(given) ?? 0) < total;
+  const givenShort = !split && method === "cash" && given && (parseTaka(given) ?? 0) < total;
+  const partCents = parts.map((p) => (p.amount.trim() ? parseTaka(p.amount) : null));
+  const splitSum = partCents.reduce<number>((s, c) => s + (c ?? 0), 0);
+  const splitLeft = total - splitSum;
   const pay = usePosAction(() =>
-    rpc(
-      supabase.rpc("pos_ticket_pay", {
-        p_ticket: ticket.id,
-        p_method: method,
-        p_reference: ref.trim(),
-      }),
-    ),
+    split
+      ? rpc(
+          supabase.rpc("pos_ticket_pay_parts", {
+            p_ticket: ticket.id,
+            p_parts: parts
+              .map((p, i) => ({
+                method: p.method,
+                amount_cents: partCents[i],
+                reference: p.ref.trim(),
+              }))
+              .filter((p) => p.amount_cents),
+          }),
+        )
+      : rpc(
+          supabase.rpc("pos_ticket_pay", {
+            p_ticket: ticket.id,
+            p_method: method,
+            p_reference: ref.trim(),
+          }),
+        ),
   );
+  const label = split
+    ? parts
+        .filter((_, i) => partCents[i])
+        .map((p) => paymentMethods.find((x) => x.id === p.method)!.label)
+        .join(" + ")
+    : m.label;
+  function submit() {
+    setProblem("");
+    if (split) {
+      for (const [i, p] of parts.entries()) {
+        if (!partCents[i]) continue;
+        const pm = paymentMethods.find((x) => x.id === p.method)!;
+        if (pm.needsRef && p.ref.trim().length < 4) return setProblem(`Enter the ${pm.refLabel}`);
+      }
+      if (splitLeft !== 0)
+        return setProblem(
+          splitLeft > 0
+            ? `${taka(splitLeft)} is still not covered`
+            : `${taka(-splitLeft)} too much`,
+        );
+    } else if (m.needsRef && ref.trim().length < 4) return setProblem(`Enter the ${m.refLabel}`);
+    pay.mutate(undefined, {
+      onSuccess: () => {
+        toast.success(`${taka(total)} received by ${label}`);
+        onClose();
+        onPaid(label);
+      },
+      onError: (e) => setProblem(posError(e)),
+    });
+  }
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !pay.isPending && onClose()}>
-      <DialogContent className="font-sans sm:max-w-sm">
+      <DialogContent className="font-sans sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Take {taka(total)}</DialogTitle>
-          <DialogDescription>{ticket.ticket_no} · the order closes after payment</DialogDescription>
+          <DialogDescription>
+            {ticket.ticket_no}
+            {ticket.discount_cents > 0 ? ` · discount ${taka(ticket.discount_cents)}` : ""} · the
+            order closes after payment
+          </DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-5 gap-1.5">
-          {paymentMethods.map((p) => (
+        {!split ? (
+          <>
+            <div className="grid grid-cols-5 gap-1.5">
+              {paymentMethods.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={method === p.id}
+                  onClick={() => setMethod(p.id)}
+                  className={`h-11 rounded-lg text-[12.5px] font-medium ${method === p.id ? "bg-pos-ocean text-white" : "border border-pos-line"}`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            {method === "cash" ? (
+              <div className="grid gap-1.5">
+                <Label htmlFor="rp-given">Received (৳)</Label>
+                <Input
+                  id="rp-given"
+                  autoFocus
+                  inputMode="decimal"
+                  className="h-11 text-base tabular-nums"
+                  value={given}
+                  onChange={(e) => setGiven(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !givenShort) submit();
+                  }}
+                  placeholder={String(total / 100)}
+                />
+                {change > 0 && (
+                  <p className="text-base font-semibold text-pos-teal">Give back {taka(change)}</p>
+                )}
+                {givenShort && <p className="text-sm text-red-700">That's less than the bill</p>}
+              </div>
+            ) : (
+              <div className="grid gap-1.5">
+                <Label htmlFor="rp-ref">{m.refLabel}</Label>
+                <Input
+                  id="rp-ref"
+                  className="h-11 text-base"
+                  value={ref}
+                  onChange={(e) => setRef(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+            )}
             <button
-              key={p.id}
               type="button"
-              aria-pressed={method === p.id}
-              onClick={() => setMethod(p.id)}
-              className={`h-11 rounded-lg text-[12.5px] font-medium ${method === p.id ? "bg-pos-ocean text-white" : "border border-pos-line"}`}
+              onClick={() => setSplit(true)}
+              className="justify-self-start text-sm font-medium text-pos-gold-deep hover:underline"
             >
-              {p.label}
+              + Split payment (part bKash, part cash)
             </button>
-          ))}
-        </div>
-        {method === "cash" ? (
-          <div className="grid gap-1.5">
-            <Label htmlFor="rp-given">Guest gave (৳)</Label>
-            <Input
-              id="rp-given"
-              inputMode="decimal"
-              className="h-11 text-base tabular-nums"
-              value={given}
-              onChange={(e) => setGiven(e.target.value)}
-              placeholder="optional"
-            />
-            {change > 0 && <p className="text-sm text-pos-teal">Give back {taka(change)}</p>}
-            {givenShort && <p className="text-sm text-red-700">That's less than the bill</p>}
-          </div>
+          </>
         ) : (
-          <div className="grid gap-1.5">
-            <Label htmlFor="rp-ref">{m.refLabel}</Label>
-            <Input
-              id="rp-ref"
-              className="h-11 text-base"
-              value={ref}
-              onChange={(e) => setRef(e.target.value)}
-              autoComplete="off"
-            />
+          <div className="grid gap-2">
+            {parts.map((p, i) => {
+              const pm = paymentMethods.find((x) => x.id === p.method)!;
+              return (
+                <div key={i} className="grid gap-1.5 rounded-lg border border-pos-line p-2">
+                  <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-2">
+                    <select
+                      aria-label={`Method ${i + 1}`}
+                      className="h-10 rounded-md border border-pos-line bg-white px-2 text-sm"
+                      value={p.method}
+                      onChange={(e) =>
+                        setParts((ps) =>
+                          ps.map((x, j) =>
+                            j === i ? { ...x, method: e.target.value as PaymentMethod } : x,
+                          ),
+                        )
+                      }
+                    >
+                      {paymentMethods.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.label}
+                        </option>
+                      ))}
+                    </select>
+                    <Input
+                      aria-label={`Amount ${i + 1}`}
+                      inputMode="decimal"
+                      placeholder={
+                        i === parts.length - 1 && splitLeft > 0 && !p.amount
+                          ? String(splitLeft / 100)
+                          : "৳"
+                      }
+                      className="h-10 text-right text-base tabular-nums sm:text-sm"
+                      value={p.amount}
+                      onFocus={() => {
+                        // Fill the rest of the bill once another part has an amount.
+                        if (!p.amount && splitLeft > 0 && splitLeft < total)
+                          setParts((ps) =>
+                            ps.map((x, j) =>
+                              j === i ? { ...x, amount: String(splitLeft / 100) } : x,
+                            ),
+                          );
+                      }}
+                      onChange={(e) =>
+                        setParts((ps) =>
+                          ps.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)),
+                        )
+                      }
+                    />
+                  </div>
+                  {pm.needsRef && (
+                    <Input
+                      aria-label={`${pm.refLabel} ${i + 1}`}
+                      placeholder={pm.refLabel}
+                      className="h-10 text-base sm:text-sm"
+                      value={p.ref}
+                      onChange={(e) =>
+                        setParts((ps) =>
+                          ps.map((x, j) => (j === i ? { ...x, ref: e.target.value } : x)),
+                        )
+                      }
+                    />
+                  )}
+                </div>
+              );
+            })}
+            <div className="flex items-center justify-between text-sm">
+              {parts.length < 4 ? (
+                <button
+                  type="button"
+                  onClick={() => setParts((ps) => [...ps, { method: "cash", amount: "", ref: "" }])}
+                  className="font-medium text-pos-gold-deep hover:underline"
+                >
+                  + Add another
+                </button>
+              ) : (
+                <span />
+              )}
+              <span className={splitLeft === 0 ? "text-pos-teal" : "text-red-700"}>
+                {splitLeft === 0
+                  ? "Adds up"
+                  : splitLeft > 0
+                    ? `${taka(splitLeft)} left`
+                    : `${taka(-splitLeft)} too much`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSplit(false)}
+              className="justify-self-start text-sm text-pos-muted hover:underline"
+            >
+              Pay with one method
+            </button>
           </div>
         )}
         {problem && (
@@ -877,24 +1342,244 @@ function PayDialog({
         <Button
           className="h-12 bg-pos-gold text-[15px] font-semibold text-pos-ocean hover:bg-pos-gold/85"
           disabled={pay.isPending || Boolean(givenShort)}
-          onClick={() => {
-            if (m.needsRef && ref.trim().length < 4) return setProblem(`Enter the ${m.refLabel}`);
-            pay.mutate(undefined, {
-              onSuccess: () => {
-                toast.success(`${taka(total)} received by ${m.label}`);
-                onClose();
-                onPaid(m.label);
-              },
-              onError: (e) => setProblem(posError(e)),
-            });
-          }}
+          onClick={submit}
         >
           {pay.isPending ? (
             <LoaderCircle size={16} className="animate-spin" />
           ) : (
-            `Paid ${taka(total)} by ${m.label}`
+            `Paid ${taka(total)}${label ? ` by ${label}` : ""}`
           )}
         </Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type ReturnTicket = {
+  id: string;
+  ticket_no: string;
+  label: string;
+  guest_phone: string;
+  closed_at: string;
+  discount_cents: number;
+  items: {
+    id: string;
+    name: string;
+    quantity: number;
+    returned_qty: number;
+    unit_price_cents: number;
+  }[];
+};
+
+/** Admin: take items back from a paid order (last 15 days) and give the money back. */
+function ReturnDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [search, setSearch] = useState("");
+  const [picked, setPicked] = useState<ReturnTicket | null>(null);
+  const [qtys, setQtys] = useState<Record<string, number>>({});
+  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [reason, setReason] = useState("");
+  const [rows, setRows] = useState<ReturnTicket[] | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    setSearch("");
+    setPicked(null);
+    setQtys({});
+    setMethod("cash");
+    setReason("");
+    setRows(null);
+    const since = new Date(Date.now() - 15 * 86_400_000).toISOString();
+    void supabase
+      .from("restaurant_tickets")
+      .select(
+        "id, ticket_no, label, guest_phone, closed_at, discount_cents, restaurant_ticket_items(id, name, quantity, returned_qty, unit_price_cents)",
+      )
+      .eq("status", "paid")
+      .gte("closed_at", since)
+      .order("closed_at", { ascending: false })
+      .limit(300)
+      .then(({ data, error }) => {
+        if (error) {
+          toast.error(posError(error));
+          setRows([]);
+          return;
+        }
+        setRows(
+          (data ?? []).map(({ restaurant_ticket_items, ...t }) => ({
+            ...t,
+            closed_at: t.closed_at ?? "",
+            discount_cents: Number(t.discount_cents ?? 0),
+            items: (restaurant_ticket_items ?? []).filter((i) => i.quantity > 0),
+          })),
+        );
+      });
+  }, [open]);
+  const q = search.trim().toLowerCase();
+  const list = (rows ?? []).filter(
+    (t) =>
+      !q ||
+      t.ticket_no.toLowerCase().includes(q) ||
+      t.label.toLowerCase().includes(q) ||
+      (q.replace(/\D/g, "").length >= 3 && phoneKey(t.guest_phone).includes(phoneKey(q))),
+  );
+  const sub = picked ? picked.items.reduce((s, i) => s + i.quantity * i.unit_price_cents, 0) : 0;
+  const refund = picked
+    ? picked.items.reduce(
+        (s, i) =>
+          s +
+          (sub
+            ? Math.round(
+                ((qtys[i.id] ?? 0) * i.unit_price_cents * (sub - picked.discount_cents)) / sub,
+              )
+            : 0),
+        0,
+      )
+    : 0;
+  const run = usePosAction(() =>
+    rpc(
+      supabase.rpc("pos_ticket_return", {
+        p_ticket: picked!.id,
+        p_lines: Object.entries(qtys)
+          .filter(([, n]) => n > 0)
+          .map(([line, qty]) => ({ line, qty })),
+        p_method: method,
+        p_reason: reason.trim(),
+      }),
+    ),
+  );
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && !run.isPending && onClose()}>
+      <DialogContent className="flex max-h-[90svh] flex-col font-sans sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{picked ? `Return from ${picked.ticket_no}` : "Return"}</DialogTitle>
+          <DialogDescription>
+            Paid orders from the last 15 days. Shop items go back into stock.
+          </DialogDescription>
+        </DialogHeader>
+        {!picked ? (
+          <>
+            <Input
+              autoFocus
+              aria-label="Find the order"
+              placeholder="Order no., name or mobile"
+              className="h-11 text-base sm:text-sm"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <ul className="min-h-0 flex-1 divide-y divide-pos-line overflow-y-auto rounded-lg border border-pos-line">
+              {rows === null && <li className="p-3 text-sm text-pos-muted">Loading</li>}
+              {rows && list.length === 0 && (
+                <li className="p-3 text-sm text-pos-muted">No paid order matches.</li>
+              )}
+              {list.map((t) => (
+                <li key={t.id}>
+                  <button
+                    type="button"
+                    onClick={() => setPicked(t)}
+                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-pos-ground"
+                  >
+                    <span className="min-w-0">
+                      <span className="block font-medium">
+                        {t.ticket_no}{" "}
+                        {t.label && <span className="text-pos-muted">· {t.label}</span>}
+                      </span>
+                      <span className="block truncate text-xs text-pos-muted">
+                        {shortDateTime(t.closed_at)}
+                        {t.guest_phone ? ` · ${t.guest_phone}` : ""} ·{" "}
+                        {t.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-sm tabular-nums">
+                      {taka(ticketDue(t.items, t.discount_cents))}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <>
+            <ul className="divide-y divide-pos-line rounded-lg border border-pos-line">
+              {picked.items.map((i) => {
+                const left = i.quantity - i.returned_qty;
+                const n = qtys[i.id] ?? 0;
+                return (
+                  <li key={i.id} className="flex items-center gap-2 px-3 py-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{i.name}</span>
+                      <span className="text-xs text-pos-muted">
+                        {taka(i.unit_price_cents)} · bought {i.quantity}
+                        {i.returned_qty ? ` · ${i.returned_qty} returned` : ""}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`One less ${i.name}`}
+                      disabled={n <= 0}
+                      onClick={() => setQtys((x) => ({ ...x, [i.id]: n - 1 }))}
+                      className="grid size-8 place-items-center rounded-md border border-pos-line disabled:opacity-30"
+                    >
+                      <Minus size={13} />
+                    </button>
+                    <span className="w-5 text-center text-sm tabular-nums">{n}</span>
+                    <button
+                      type="button"
+                      aria-label={`One more ${i.name}`}
+                      disabled={n >= left}
+                      onClick={() => setQtys((x) => ({ ...x, [i.id]: n + 1 }))}
+                      className="grid size-8 place-items-center rounded-md border border-pos-line disabled:opacity-30"
+                    >
+                      <Plus size={13} />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="grid grid-cols-5 gap-1.5">
+              {paymentMethods.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={method === p.id}
+                  onClick={() => setMethod(p.id)}
+                  className={`h-10 rounded-lg text-[12.5px] font-medium ${method === p.id ? "bg-pos-ocean text-white" : "border border-pos-line"}`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <Input
+              aria-label="Why is it returned?"
+              placeholder="Why is it returned?"
+              className="h-11 text-base sm:text-sm"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+            <div className="flex gap-2">
+              <Button variant="outline" className="h-11" onClick={() => setPicked(null)}>
+                Back
+              </Button>
+              <Button
+                className="h-11 flex-1 bg-red-700 font-semibold text-white hover:bg-red-800"
+                disabled={refund <= 0 || reason.trim().length < 3 || run.isPending}
+                onClick={() =>
+                  run.mutate(undefined, {
+                    onSuccess: (amt) => {
+                      toast.success(`Returned · give back ${taka(Number(amt))}`);
+                      onClose();
+                    },
+                    onError: (e) => toast.error(posError(e)),
+                  })
+                }
+              >
+                {run.isPending ? (
+                  <LoaderCircle size={16} className="animate-spin" />
+                ) : (
+                  `Give back ${taka(refund)}`
+                )}
+              </Button>
+            </div>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
