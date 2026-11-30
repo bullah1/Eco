@@ -705,6 +705,12 @@ export function BookingFlow() {
                   <Link to="/order">Order food during your stay</Link>
                 </Button>
               </div>
+              <a
+                href={`/travel?ref=${encodeURIComponent(booked.references[0]?.reference ?? "")}#ticket-form`}
+                className="mx-auto mt-6 flex max-w-sm items-center justify-center gap-2 border border-resort-gold/60 bg-resort-cream px-4 py-3 text-sm text-primary transition-colors hover:border-primary"
+              >
+                Need bus, ship or boat tickets too? We can book them
+              </a>
             </section>
           )}
         </div>

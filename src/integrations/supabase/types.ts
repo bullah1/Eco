@@ -462,6 +462,90 @@ export type Database = {
         }
         Relationships: []
       }
+      ticket_requests: {
+        Row: {
+          account_id: string | null
+          booking_ref: string
+          charge_id: string | null
+          created_at: string
+          expense_id: string | null
+          from_place: string
+          guest_email: string
+          guest_name: string
+          guest_phone: string
+          handled_by_name: string
+          id: string
+          kind: string
+          note: string
+          passengers: number
+          request_no: string
+          return_date: string | null
+          seat_class: string
+          service_cents: number
+          staff_note: string
+          status: string
+          ticket_price_cents: number
+          ticket_ref: string
+          to_place: string
+          travel_date: string
+          updated_at: string
+        }
+        Insert: {
+          account_id?: string | null
+          booking_ref?: string
+          charge_id?: string | null
+          created_at?: string
+          expense_id?: string | null
+          from_place?: string
+          guest_email?: string
+          guest_name: string
+          guest_phone: string
+          handled_by_name?: string
+          id?: string
+          kind: string
+          note?: string
+          passengers: number
+          request_no?: string
+          return_date?: string | null
+          seat_class?: string
+          service_cents?: number
+          staff_note?: string
+          status?: string
+          ticket_price_cents?: number
+          ticket_ref?: string
+          to_place?: string
+          travel_date: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string | null
+          booking_ref?: string
+          charge_id?: string | null
+          created_at?: string
+          expense_id?: string | null
+          from_place?: string
+          guest_email?: string
+          guest_name?: string
+          guest_phone?: string
+          handled_by_name?: string
+          id?: string
+          kind?: string
+          note?: string
+          passengers?: number
+          request_no?: string
+          return_date?: string | null
+          seat_class?: string
+          service_cents?: number
+          staff_note?: string
+          status?: string
+          ticket_price_cents?: number
+          ticket_ref?: string
+          to_place?: string
+          travel_date?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       stock_moves: {
         Row: {
           change: number
@@ -1641,6 +1725,27 @@ export type Database = {
         Args: { p_days?: number }
         Returns: { menu_item_id: string | null; sold: number; stock_item_id: string | null }[]
       }
+      request_tickets: {
+        Args: { p_booking_ref: string; p_email: string; p_name: string; p_phone: string; p_requests: Json }
+        Returns: string[]
+      }
+      pos_ticket_quote: {
+        Args: { p_id: string; p_note: string; p_service_cents: number; p_ticket_cents: number }
+        Returns: undefined
+      }
+      pos_ticket_bill: { Args: { p_id: string }; Returns: string }
+      pos_ticket_issue: {
+        Args: {
+          p_from_drawer: boolean
+          p_id: string
+          p_method: string
+          p_record_cost: boolean
+          p_reference: string
+          p_ticket_ref: string
+        }
+        Returns: undefined
+      }
+      pos_ticket_cancel: { Args: { p_id: string; p_reason: string }; Returns: undefined }
       pos_stock_purchase: {
         Args: {
           p_date: string

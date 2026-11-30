@@ -21,11 +21,13 @@ import {
   ShoppingBag,
   ChefHat,
   ShoppingCart,
+  Ticket,
   Wallet,
   Users,
   Wifi,
   WifiOff,
 } from "lucide-react";
+import { useTicketRequests } from "./tickets-page";
 import { Toaster } from "sonner";
 
 import { LogoMark } from "@/components/brand-logo";
@@ -162,6 +164,7 @@ function Frame({ children }: { children: ReactNode }) {
   const stock = useStock();
   const lowStock = (stock.data?.items ?? []).filter((i) => i.is_active && isLow(i)).length;
   const pendingDiscounts = usePendingDiscounts(isAdmin).data?.length ?? 0;
+  const newTickets = (useTicketRequests().data ?? []).filter((t) => t.status === "new").length;
 
   const nav = [
     {
@@ -262,6 +265,15 @@ function Frame({ children }: { children: ReactNode }) {
       label: "Reports",
       Icon: BarChart3,
       active: pathname.startsWith("/pos/reports"),
+    },
+    {
+      section: "Front office",
+      to: "/pos/tickets",
+      label: "Tickets",
+      short: "Tickets",
+      Icon: Ticket,
+      active: pathname.startsWith("/pos/tickets"),
+      badge: newTickets,
     },
     {
       section: "Front office",

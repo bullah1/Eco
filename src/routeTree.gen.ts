@@ -26,6 +26,7 @@ import { Route as PoliciesRouteImport } from './routes/policies'
 import { Route as PosRouteImport } from './routes/pos'
 import { Route as ReviewsRouteImport } from './routes/reviews'
 import { Route as StaysRouteImport } from './routes/stays'
+import { Route as TravelRouteImport } from './routes/travel'
 import { Route as PosIndexRouteImport } from './routes/pos.index'
 import { Route as PosBookingsRouteImport } from './routes/pos.bookings'
 import { Route as PosCashRouteImport } from './routes/pos.cash'
@@ -43,6 +44,7 @@ import { Route as PosRestaurantRouteImport } from './routes/pos.restaurant'
 import { Route as PosStaffRouteImport } from './routes/pos.staff'
 import { Route as PosStockRouteImport } from './routes/pos.stock'
 import { Route as PosTasksRouteImport } from './routes/pos.tasks'
+import { Route as PosTicketsRouteImport } from './routes/pos.tickets'
 import { Route as RoomsSlugRouteImport } from './routes/rooms.$slug'
 import { Route as PosAccountIdRouteImport } from './routes/pos.account.$id'
 
@@ -131,6 +133,11 @@ const StaysRoute = StaysRouteImport.update({
   path: '/stays',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TravelRoute = TravelRouteImport.update({
+  id: '/travel',
+  path: '/travel',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PosIndexRoute = PosIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -216,6 +223,11 @@ const PosTasksRoute = PosTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => PosRoute,
 } as any)
+const PosTicketsRoute = PosTicketsRouteImport.update({
+  id: '/tickets',
+  path: '/tickets',
+  getParentRoute: () => PosRoute,
+} as any)
 const RoomsSlugRoute = RoomsSlugRouteImport.update({
   id: '/rooms/$slug',
   path: '/rooms/$slug',
@@ -245,6 +257,7 @@ export interface FileRoutesByFullPath {
   '/pos': typeof PosRouteWithChildren
   '/reviews': typeof ReviewsRoute
   '/stays': typeof StaysRoute
+  '/travel': typeof TravelRoute
   '/pos/bookings': typeof PosBookingsRoute
   '/pos/cash': typeof PosCashRoute
   '/pos/clean': typeof PosCleanRoute
@@ -261,6 +274,7 @@ export interface FileRoutesByFullPath {
   '/pos/staff': typeof PosStaffRoute
   '/pos/stock': typeof PosStockRoute
   '/pos/tasks': typeof PosTasksRoute
+  '/pos/tickets': typeof PosTicketsRoute
   '/rooms/$slug': typeof RoomsSlugRoute
   '/pos/': typeof PosIndexRoute
   '/pos/account/$id': typeof PosAccountIdRoute
@@ -282,6 +296,7 @@ export interface FileRoutesByTo {
   '/policies': typeof PoliciesRoute
   '/reviews': typeof ReviewsRoute
   '/stays': typeof StaysRoute
+  '/travel': typeof TravelRoute
   '/pos/bookings': typeof PosBookingsRoute
   '/pos/cash': typeof PosCashRoute
   '/pos/clean': typeof PosCleanRoute
@@ -298,6 +313,7 @@ export interface FileRoutesByTo {
   '/pos/staff': typeof PosStaffRoute
   '/pos/stock': typeof PosStockRoute
   '/pos/tasks': typeof PosTasksRoute
+  '/pos/tickets': typeof PosTicketsRoute
   '/rooms/$slug': typeof RoomsSlugRoute
   '/pos': typeof PosIndexRoute
   '/pos/account/$id': typeof PosAccountIdRoute
@@ -321,6 +337,7 @@ export interface FileRoutesById {
   '/pos': typeof PosRouteWithChildren
   '/reviews': typeof ReviewsRoute
   '/stays': typeof StaysRoute
+  '/travel': typeof TravelRoute
   '/pos/bookings': typeof PosBookingsRoute
   '/pos/cash': typeof PosCashRoute
   '/pos/clean': typeof PosCleanRoute
@@ -337,6 +354,7 @@ export interface FileRoutesById {
   '/pos/staff': typeof PosStaffRoute
   '/pos/stock': typeof PosStockRoute
   '/pos/tasks': typeof PosTasksRoute
+  '/pos/tickets': typeof PosTicketsRoute
   '/rooms/$slug': typeof RoomsSlugRoute
   '/pos/': typeof PosIndexRoute
   '/pos/account/$id': typeof PosAccountIdRoute
@@ -361,6 +379,7 @@ export interface FileRouteTypes {
     | '/pos'
     | '/reviews'
     | '/stays'
+    | '/travel'
     | '/pos/bookings'
     | '/pos/cash'
     | '/pos/clean'
@@ -377,6 +396,7 @@ export interface FileRouteTypes {
     | '/pos/staff'
     | '/pos/stock'
     | '/pos/tasks'
+    | '/pos/tickets'
     | '/rooms/$slug'
     | '/pos/'
     | '/pos/account/$id'
@@ -398,6 +418,7 @@ export interface FileRouteTypes {
     | '/policies'
     | '/reviews'
     | '/stays'
+    | '/travel'
     | '/pos/bookings'
     | '/pos/cash'
     | '/pos/clean'
@@ -414,6 +435,7 @@ export interface FileRouteTypes {
     | '/pos/staff'
     | '/pos/stock'
     | '/pos/tasks'
+    | '/pos/tickets'
     | '/rooms/$slug'
     | '/pos'
     | '/pos/account/$id'
@@ -436,6 +458,7 @@ export interface FileRouteTypes {
     | '/pos'
     | '/reviews'
     | '/stays'
+    | '/travel'
     | '/pos/bookings'
     | '/pos/cash'
     | '/pos/clean'
@@ -452,6 +475,7 @@ export interface FileRouteTypes {
     | '/pos/staff'
     | '/pos/stock'
     | '/pos/tasks'
+    | '/pos/tickets'
     | '/rooms/$slug'
     | '/pos/'
     | '/pos/account/$id'
@@ -475,6 +499,7 @@ export interface RootRouteChildren {
   PosRoute: typeof PosRouteWithChildren
   ReviewsRoute: typeof ReviewsRoute
   StaysRoute: typeof StaysRoute
+  TravelRoute: typeof TravelRoute
   RoomsSlugRoute: typeof RoomsSlugRoute
 }
 
@@ -599,6 +624,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaysRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/travel': {
+      id: '/travel'
+      path: '/travel'
+      fullPath: '/travel'
+      preLoaderRoute: typeof TravelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pos/': {
       id: '/pos/'
       path: '/'
@@ -718,6 +750,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PosTasksRouteImport
       parentRoute: typeof PosRoute
     }
+    '/pos/tickets': {
+      id: '/pos/tickets'
+      path: '/tickets'
+      fullPath: '/pos/tickets'
+      preLoaderRoute: typeof PosTicketsRouteImport
+      parentRoute: typeof PosRoute
+    }
     '/rooms/$slug': {
       id: '/rooms/$slug'
       path: '/rooms/$slug'
@@ -752,6 +791,7 @@ interface PosRouteChildren {
   PosStaffRoute: typeof PosStaffRoute
   PosStockRoute: typeof PosStockRoute
   PosTasksRoute: typeof PosTasksRoute
+  PosTicketsRoute: typeof PosTicketsRoute
   PosIndexRoute: typeof PosIndexRoute
   PosAccountIdRoute: typeof PosAccountIdRoute
 }
@@ -773,6 +813,7 @@ const PosRouteChildren: PosRouteChildren = {
   PosStaffRoute: PosStaffRoute,
   PosStockRoute: PosStockRoute,
   PosTasksRoute: PosTasksRoute,
+  PosTicketsRoute: PosTicketsRoute,
   PosIndexRoute: PosIndexRoute,
   PosAccountIdRoute: PosAccountIdRoute,
 }
@@ -797,6 +838,7 @@ const rootRouteChildren: RootRouteChildren = {
   PosRoute: PosRouteWithChildren,
   ReviewsRoute: ReviewsRoute,
   StaysRoute: StaysRoute,
+  TravelRoute: TravelRoute,
   RoomsSlugRoute: RoomsSlugRoute,
 }
 export const routeTree = rootRouteImport

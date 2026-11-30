@@ -28,7 +28,15 @@ import { useCart } from "@/lib/cart";
 type NavItem = {
   label: string;
   to:
-    "/" | "/stays" | "/dining" | "/experiences" | "/packages" | "/gallery" | "/contact" | "/order";
+    | "/"
+    | "/stays"
+    | "/dining"
+    | "/experiences"
+    | "/packages"
+    | "/travel"
+    | "/gallery"
+    | "/contact"
+    | "/order";
   hash?: string;
 };
 
@@ -38,6 +46,7 @@ const navigation: NavItem[] = [
   { label: "Dining", to: "/dining" },
   { label: "Activities", to: "/experiences" },
   { label: "Packages", to: "/packages" },
+  { label: "Tickets", to: "/travel" },
   { label: "Order", to: "/order" },
   { label: "Gallery", to: "/gallery" },
   { label: "Contact", to: "/contact" },
@@ -344,6 +353,9 @@ export function ResortFooter() {
             </Link>
             <Link to="/packages" className="transition-colors hover:text-resort-gold">
               Packages
+            </Link>
+            <Link to="/travel" className="transition-colors hover:text-resort-gold">
+              Bus, ship and boat tickets
             </Link>
             <Link to="/gallery" className="transition-colors hover:text-resort-gold">
               Gallery
