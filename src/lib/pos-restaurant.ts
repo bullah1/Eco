@@ -40,6 +40,21 @@ export type MenuEntry = {
 
 export const SHOP_CATEGORY = "Shop";
 
+/** Menu sections that are not cooked: they never go to the kitchen. */
+const NOT_KITCHEN = new Set(["service", "services", "activity", "activities"]);
+export const kitchenCategory = (category: string) =>
+  category !== SHOP_CATEGORY && !NOT_KITCHEN.has(category.trim().toLowerCase());
+
+/** Does this order line go to the kitchen? Unknown dishes do, to be safe. */
+export function goesToKitchen(
+  line: Pick<TicketItem, "menu_item_id" | "stock_item_id">,
+  menu: Pick<MenuEntry, "id" | "category">[],
+) {
+  if (line.stock_item_id) return false;
+  const m = menu.find((x) => x.id === line.menu_item_id);
+  return m ? kitchenCategory(m.category) : true;
+}
+
 /** The id a line is keyed by: the dish, or the stock item for shop lines. */
 export const lineKey = (i: Pick<TicketItem, "menu_item_id" | "stock_item_id">) =>
   i.menu_item_id ?? i.stock_item_id ?? null;

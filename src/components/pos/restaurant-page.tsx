@@ -3,14 +3,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ChefHat,
-  CircleCheck,
   LoaderCircle,
   Minus,
   MoreHorizontal,
   Plus,
   Printer,
   Search,
-  Smartphone,
   StickyNote,
   UserRound,
   Wallet,
@@ -53,17 +51,18 @@ import {
   groupMenu,
   ticketPlace,
   ticketTotal,
-  unsentCount,
   lineKey,
+  goesToKitchen,
   useRestaurant,
   type MenuEntry,
   type Ticket,
   type TicketItem,
 } from "@/lib/pos-restaurant";
 import { LoadState, PageTitle, usePos } from "./pos-shell";
-import { useOpenAccountByPhone } from "./customer-dialog";
 
-type Selection = { kind: "table"; tableId: string } | { kind: "ticket"; id: string } | null;
+type Selection =
+  { kind: "new" } | { kind: "table"; tableId: string } | { kind: "ticket"; id: string } | null;
+const NEW_SALE: Selection = { kind: "new" };
 type PrintDoc =
   | {
       type: "kot";
@@ -90,7 +89,12 @@ export function RestaurantPage() {
   const { isAdmin } = usePos();
   const queryClient = useQueryClient();
   const q = useRestaurant();
-  const [sel, setSel] = useState<Selection>(null);
+  const [sel, setSel] = useState<Selection>(NEW_SALE);
+  // The customer for this sale, by mobile number (optional for a walk-in cash sale).
+  const [custPhone, setCustPhone] = useState("");
+  const [custName, setCustName] = useState("");
+  const accounts = useAccounts();
+  const searchRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string | null>(null);
   const [local, setLocal] = useState<Record<string, number>>({});
@@ -132,8 +136,64 @@ export function RestaurantPage() {
   ticketRef.current = ticket?.id ?? (sel?.kind === "ticket" ? sel.id : null);
 
   // Reset local edits when switching orders.
-  const selKey = sel ? (sel.kind === "table" ? `t:${sel.tableId}` : `k:${sel.id}`) : "";
+  const selKey = sel
+    ? sel.kind === "table"
+      ? `t:${sel.tableId}`
+      : sel.kind === "ticket"
+        ? `k:${sel.id}`
+        : "new"
+    : "";
   useEffect(() => setLocal({}), [selKey]);
+  // Show the customer of the order that is open.
+  const ticketId = ticket?.id ?? null;
+  useEffect(() => {
+    if (sel?.kind === "new") return;
+    setCustPhone(ticket?.guest_phone ?? "");
+    setCustName(ticket?.label ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ticketId, selKey]);
+
+  const custKey = phoneKey(custPhone);
+  const custBill =
+    custKey.length >= 10
+      ? (accounts.data ?? []).find(
+          (a) => a.status === "open" && phoneKey(a.guest_phone) === custKey,
+        )
+      : undefined;
+
+  function newSale() {
+    setSel(NEW_SALE);
+    setCustPhone("");
+    setCustName("");
+    setSearch("");
+    window.setTimeout(() => searchRef.current?.focus(), 0);
+  }
+
+  /** Save the mobile number and name on the open order. */
+  async function saveCustomer() {
+    const id = ticketRef.current;
+    if (!id) return;
+    const t = tickets.find((x) => x.id === id);
+    const phone = custPhone.trim();
+    const name = custName.trim();
+    try {
+      if (phone !== (t?.guest_phone ?? "")) {
+        if (phone && !phoneOk(phone)) return;
+        await rpc(supabase.rpc("pos_ticket_set_phone", { p_ticket: id, p_phone: phone }));
+      }
+      if (name !== (t?.label ?? ""))
+        await rpc(
+          supabase.rpc("pos_ticket_set_note", {
+            p_ticket: id,
+            p_label: name,
+            p_note: t?.note ?? "",
+          }),
+        );
+      void queryClient.invalidateQueries({ queryKey: ["pos", "restaurant"] });
+    } catch (e) {
+      toast.error(posError(e));
+    }
+  }
 
   // A ticket that closed elsewhere (another device) drops the selection.
   useEffect(() => {
@@ -143,7 +203,7 @@ export function RestaurantPage() {
       !tickets.some((t) => t.id === sel.id) &&
       pending.current === 0
     )
-      setSel(null);
+      newSale();
   }, [q.data, sel, tickets]);
 
   const lines = useMemo(() => {
@@ -178,7 +238,9 @@ export function RestaurantPage() {
   }, [ticket, local, menu]);
 
   const total = ticketTotal(lines);
-  const newCount = unsentCount(lines);
+  const newCount = lines
+    .filter((l) => goesToKitchen(l, menu))
+    .reduce((s, l) => s + Math.max(0, l.quantity - l.sent_qty), 0);
   const place = ticket
     ? ticketPlace(ticket, tables)
     : sel?.kind === "table"
@@ -206,7 +268,14 @@ export function RestaurantPage() {
       .then(async () => {
         let id = ticketRef.current;
         if (!id) {
-          id = await rpc(supabase.rpc("pos_open_ticket", { p_table: tableId, p_label: "" }));
+          id = await rpc(
+            tableId
+              ? supabase.rpc("pos_open_ticket", { p_table: tableId, p_label: "" })
+              : supabase.rpc("pos_open_counter_ticket", {
+                  p_label: custName.trim(),
+                  p_phone: phoneOk(custPhone) ? custPhone.trim() : "",
+                }),
+          );
           ticketRef.current = id;
           setSel({ kind: "ticket", id: id! });
         }
@@ -257,7 +326,7 @@ export function RestaurantPage() {
       ]);
       const t = fresh?.tickets.find((x) => x.id === ticketRef.current);
       const items = (t?.items ?? [])
-        .filter((i) => !i.stock_item_id && i.quantity > i.sent_qty)
+        .filter((i) => goesToKitchen(i, menu) && i.quantity > i.sent_qty)
         .map((i) => ({ name: i.name, qty: i.quantity - i.sent_qty }));
       const kot = await rpc(supabase.rpc("pos_send_kot", { p_ticket: ticketRef.current }));
       toast.success(`Sent to the kitchen (${kot})`);
@@ -292,8 +361,8 @@ export function RestaurantPage() {
     <>
       <div className="print:hidden">
         <PageTitle
-          title="Restaurant"
-          sub="Pick a table or start an order by mobile number. Then take payment or put it on the customer's bill."
+          title="POS"
+          sub="Food, drinks, shop items and services in one bill. Add the customer's mobile number to put it on their bill."
           actions={
             <label className="flex items-center gap-2 text-xs text-pos-muted">
               <input
@@ -315,314 +384,350 @@ export function RestaurantPage() {
         <LoadState isLoading={q.isLoading} error={q.error} retry={() => void q.refetch()} />
 
         {q.data && (
-          <div className="grid grid-cols-1 gap-4 pb-20 lg:grid-cols-[220px_minmax(0,1fr)_340px] lg:pb-0">
-            {/* Tables and counter orders */}
-            <section aria-label="Tables" className="rounded-xl border border-pos-line bg-white p-3">
-              <p className="mb-2 px-1 text-xs font-medium text-pos-muted">Tables</p>
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-2">
-                {tables.map((t) => {
-                  const open = tickets.find((x) => x.table_id === t.id);
-                  const amount = open ? ticketTotal(open.items) : 0;
-                  const selected =
-                    (sel?.kind === "table" && sel.tableId === t.id) ||
-                    (open && ticket?.id === open.id);
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() =>
-                        setSel(
-                          open ? { kind: "ticket", id: open.id } : { kind: "table", tableId: t.id },
-                        )
-                      }
-                      className={`flex h-16 min-w-0 flex-col items-start justify-between rounded-lg border px-2.5 py-2 text-left transition-colors ${
-                        selected
-                          ? "border-pos-ocean bg-pos-ocean text-white ring-2 ring-pos-gold ring-offset-1"
-                          : open
-                            ? "border-pos-teal bg-pos-teal-soft text-pos-ocean"
-                            : "border-pos-line bg-white hover:bg-pos-ground"
-                      }`}
-                    >
-                      <span className="text-[14px] font-semibold">{t.name}</span>
-                      <span className="text-[11.5px] tabular-nums opacity-85">
-                        {open ? taka(amount) : "Free"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="mt-4 border-t border-pos-line pt-3">
-                <p className="mb-2 px-1 text-xs font-medium text-pos-muted">Without a table</p>
-                <ul className="grid gap-1.5">
-                  {counterTickets.map((t) => (
-                    <li key={t.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSel({ kind: "ticket", id: t.id })}
-                        className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-[13px] ${
-                          ticket?.id === t.id
-                            ? "border-pos-ocean bg-pos-ocean text-white"
-                            : "border-pos-line hover:bg-pos-ground"
-                        }`}
-                      >
-                        <span className="truncate">{ticketPlace(t, tables)}</span>
-                        <span className="shrink-0 tabular-nums">{taka(ticketTotal(t.items))}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <Button
-                  variant="outline"
-                  className="mt-2 h-10 w-full gap-1.5"
-                  onClick={() => setDialog("counter")}
-                >
-                  <Smartphone size={15} /> Order by mobile
-                </Button>
-              </div>
-            </section>
-
-            {/* Menu */}
-            <section
-              aria-label="Menu"
-              className="min-w-0 rounded-xl border border-pos-line bg-white p-3 sm:p-4"
+          <>
+            {/* Open sales: orders waiting for payment (food in the kitchen, guest still eating…) */}
+            <div
+              className="mb-3 flex items-center gap-2 overflow-x-auto pb-1"
+              aria-label="Open sales"
             >
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-pos-line px-3 text-pos-muted sm:max-w-xs">
-                  <Search size={16} />
-                  <input
-                    aria-label="Search dishes"
-                    placeholder="Search dishes"
-                    className="min-w-0 flex-1 bg-transparent text-base text-pos-ink outline-none sm:text-sm"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                </label>
-              </div>
-              <div
-                className="mt-3 flex gap-1.5 overflow-x-auto pb-1"
-                role="tablist"
-                aria-label="Menu sections"
+              <Button
+                onClick={newSale}
+                className={`h-10 shrink-0 gap-1.5 px-4 font-semibold ${sel?.kind === "new" ? "bg-pos-ocean text-white hover:bg-pos-ocean/90" : "border border-pos-ocean bg-white text-pos-ocean hover:bg-pos-ground"}`}
               >
-                {[null, ...categories].map((c) => (
-                  <button
-                    key={c ?? "all"}
-                    type="button"
-                    role="tab"
-                    aria-selected={category === c}
-                    onClick={() => setCategory(c)}
-                    className={`h-9 shrink-0 rounded-full px-3.5 text-[13px] ${category === c ? "bg-pos-ocean text-white" : "border border-pos-line hover:bg-pos-ground"}`}
-                  >
-                    {c ?? "All"}
-                  </button>
-                ))}
-              </div>
-              {!sel && (
-                <p className="mt-3 rounded-lg bg-pos-sand px-3 py-2 text-sm text-pos-ink">
-                  Choose a table or start an order by mobile number, then tap dishes.
-                </p>
-              )}
-              {menu.length === 0 ? (
-                <p className="mt-4 text-sm text-pos-muted">
-                  No dishes on the menu. Add them in the admin panel under Menu.
-                </p>
+                <Plus size={16} /> New sale
+              </Button>
+              {tickets.length === 0 ? (
+                <span className="shrink-0 text-xs text-pos-muted">No open sales</span>
               ) : (
-                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-                  {shownMenu.map((m) => {
-                    const qty = qtyOf(m.id);
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        disabled={!sel}
-                        onClick={() => setQty(m, qty + 1)}
-                        className={`relative flex min-h-[78px] flex-col justify-between rounded-lg border p-2.5 text-left transition-colors disabled:opacity-50 ${
-                          qty > 0
-                            ? "border-pos-ocean bg-pos-teal-soft/50"
-                            : "border-pos-line bg-white hover:bg-pos-ground"
-                        }`}
-                      >
-                        <span className="pr-6 text-[13px] font-medium leading-snug">{m.name}</span>
-                        <span className="mt-1 text-[13px] font-semibold tabular-nums text-pos-ocean">
-                          {taka(m.price_cents)}
-                          {m.stock && (
-                            <span
-                              className={`ml-1.5 text-[11px] font-normal ${m.stock.left - qty <= 0 ? "text-red-700" : "text-pos-muted"}`}
-                            >
-                              · {Math.max(0, m.stock.left - qty)} left
+                tickets.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setSel({ kind: "ticket", id: t.id })}
+                    aria-pressed={ticket?.id === t.id}
+                    className={`flex h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-[13px] ${
+                      ticket?.id === t.id
+                        ? "border-pos-ocean bg-pos-ocean text-white"
+                        : "border-pos-line bg-white hover:bg-pos-ground"
+                    }`}
+                  >
+                    <span className="max-w-[160px] truncate font-medium">
+                      {ticketPlace(t, tables)}
+                    </span>
+                    <span className="tabular-nums opacity-80">{taka(ticketTotal(t.items))}</span>
+                  </button>
+                ))
+              )}
+            </div>
+            <div className="grid grid-cols-1 gap-4 pb-20 lg:grid-cols-[minmax(0,1fr)_380px] lg:pb-0">
+              {/* Menu */}
+              <section
+                aria-label="Menu"
+                className="min-w-0 rounded-xl border border-pos-line bg-white p-3 sm:p-4"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-pos-line px-3 text-pos-muted sm:max-w-xs">
+                    <Search size={16} />
+                    <input
+                      ref={searchRef}
+                      aria-label="Search items"
+                      placeholder="Search food, drinks, shop, services"
+                      className="min-w-0 flex-1 bg-transparent text-base text-pos-ink outline-none sm:text-sm"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && search.trim() && shownMenu[0]) {
+                          e.preventDefault();
+                          const m = shownMenu[0];
+                          setQty(m, qtyOf(m.id) + 1);
+                          setSearch("");
+                        } else if (e.key === "Escape") setSearch("");
+                      }}
+                    />
+                  </label>
+                </div>
+                <div
+                  className="mt-3 flex gap-1.5 overflow-x-auto pb-1"
+                  role="tablist"
+                  aria-label="Menu sections"
+                >
+                  {[null, ...categories].map((c) => (
+                    <button
+                      key={c ?? "all"}
+                      type="button"
+                      role="tab"
+                      aria-selected={category === c}
+                      onClick={() => setCategory(c)}
+                      className={`h-9 shrink-0 rounded-full px-3.5 text-[13px] ${category === c ? "bg-pos-ocean text-white" : "border border-pos-line hover:bg-pos-ground"}`}
+                    >
+                      {c ?? "All"}
+                    </button>
+                  ))}
+                </div>
+                {menu.length === 0 ? (
+                  <p className="mt-4 text-sm text-pos-muted">
+                    No dishes on the menu. Add them in the admin panel under Menu.
+                  </p>
+                ) : (
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                    {shownMenu.map((m) => {
+                      const qty = qtyOf(m.id);
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          disabled={!sel}
+                          onClick={() => setQty(m, qty + 1)}
+                          className={`relative flex min-h-[78px] flex-col justify-between rounded-lg border p-2.5 text-left transition-colors disabled:opacity-50 ${
+                            qty > 0
+                              ? "border-pos-ocean bg-pos-teal-soft/50"
+                              : "border-pos-line bg-white hover:bg-pos-ground"
+                          }`}
+                        >
+                          <span className="pr-6 text-[13px] font-medium leading-snug">
+                            {m.name}
+                          </span>
+                          <span className="mt-1 text-[13px] font-semibold tabular-nums text-pos-ocean">
+                            {taka(m.price_cents)}
+                            {m.stock && (
+                              <span
+                                className={`ml-1.5 text-[11px] font-normal ${m.stock.left - qty <= 0 ? "text-red-700" : "text-pos-muted"}`}
+                              >
+                                · {Math.max(0, m.stock.left - qty)} left
+                              </span>
+                            )}
+                          </span>
+                          {qty > 0 && (
+                            <span className="absolute right-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-pos-ocean px-1.5 text-xs font-semibold text-white">
+                              {qty}
                             </span>
                           )}
-                        </span>
-                        {qty > 0 && (
-                          <span className="absolute right-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-pos-ocean px-1.5 text-xs font-semibold text-white">
-                            {qty}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
 
-            {/* Current order */}
-            <section
-              id="current-order"
-              aria-label="Current order"
-              className={`${sel ? "flex" : "hidden lg:flex"} min-h-[420px] flex-col rounded-xl border border-pos-line bg-white p-4 lg:sticky lg:top-6 lg:max-h-[calc(100svh-48px)]`}
-            >
-              {!sel ? (
-                <div className="m-auto text-center text-sm text-pos-muted">
-                  <ChefHat className="mx-auto mb-2" size={26} strokeWidth={1.5} />
-                  No order selected
-                </div>
-              ) : (
-                <>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h2 className="truncate text-lg font-semibold">{place || "New order"}</h2>
-                      <p className="text-xs text-pos-muted">
-                        {ticket
-                          ? `${ticket.ticket_no}${ticket.guest_phone ? ` · ${ticket.guest_phone}` : ""} · since ${shortDateTime(ticket.opened_at)}`
-                          : "Tap a dish to start"}
-                      </p>
-                      {ticket?.note && (
-                        <p className="mt-1 rounded bg-pos-sand px-2 py-1 text-xs">{ticket.note}</p>
+              {/* Current order */}
+              <section
+                id="current-order"
+                aria-label="Current order"
+                className={`${sel ? "flex" : "hidden lg:flex"} min-h-[420px] flex-col rounded-xl border border-pos-line bg-white p-4 lg:sticky lg:top-6 lg:max-h-[calc(100svh-48px)]`}
+              >
+                {!sel ? (
+                  <div className="m-auto text-center text-sm text-pos-muted">
+                    <ChefHat className="mx-auto mb-2" size={26} strokeWidth={1.5} />
+                    No order selected
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h2 className="truncate text-lg font-semibold">
+                          {ticket ? ticket.ticket_no : "New sale"}
+                        </h2>
+                        <p className="text-xs text-pos-muted">
+                          {ticket
+                            ? `Started ${shortDateTime(ticket.opened_at)}`
+                            : "Tap or search an item to start"}
+                        </p>
+                        {ticket?.note && (
+                          <p className="mt-1 rounded bg-pos-sand px-2 py-1 text-xs">
+                            {ticket.note}
+                          </p>
+                        )}
+                      </div>
+                      {ticket && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label="More"
+                              className="grid size-9 place-items-center rounded-md hover:bg-pos-ground"
+                            >
+                              <MoreHorizontal size={18} />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="font-sans">
+                            <DropdownMenuItem onSelect={() => setDialog("note")}>
+                              <StickyNote size={15} /> Name and note
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                setPrintDoc({
+                                  type: "receipt",
+                                  ticketNo: ticket.ticket_no,
+                                  place,
+                                  items: lines,
+                                  total,
+                                  method: "Not paid yet",
+                                  at: new Date().toISOString(),
+                                })
+                              }
+                            >
+                              <Printer size={15} /> Print bill
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="text-red-700"
+                              onSelect={() => setDialog("cancel")}
+                            >
+                              <X size={15} /> Cancel order
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       )}
                     </div>
-                    {ticket && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
+
+                    <div className="mt-3 grid gap-2 rounded-lg border border-pos-line bg-pos-ground/50 p-2.5">
+                      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
+                        <Input
+                          aria-label="Customer mobile number"
+                          placeholder="Mobile number"
+                          inputMode="tel"
+                          className="h-10 bg-white text-base tabular-nums sm:text-sm"
+                          value={custPhone}
+                          onChange={(e) => setCustPhone(e.target.value)}
+                          onBlur={() => void saveCustomer()}
+                        />
+                        <Input
+                          aria-label="Customer name"
+                          placeholder={custBill ? custBill.guest_name : "Name (optional)"}
+                          className="h-10 bg-white text-base sm:text-sm"
+                          value={custName}
+                          maxLength={60}
+                          onChange={(e) => setCustName(e.target.value)}
+                          onBlur={() => void saveCustomer()}
+                        />
+                      </div>
+                      {custBill ? (
+                        <p className="flex items-center gap-1.5 text-xs text-pos-teal">
+                          <UserRound size={13} />
+                          <span className="truncate">
+                            {custBill.guest_name} ·{" "}
+                            {custBill.rooms.length ? custBill.rooms.join(", ") : "no room"} · bill{" "}
+                            {custBill.account_no} open
+                          </span>
+                        </p>
+                      ) : custPhone.trim() && !phoneOk(custPhone) ? (
+                        <p className="text-xs text-red-700">Check the mobile number</p>
+                      ) : (
+                        <p className="text-xs text-pos-muted">
+                          {custPhone.trim()
+                            ? "New customer"
+                            : "Walk-in. Add a number to put it on a bill."}
+                        </p>
+                      )}
+                    </div>
+
+                    <ul className="mt-3 min-h-0 flex-1 divide-y divide-pos-line overflow-y-auto">
+                      {lines.length === 0 && (
+                        <li className="py-8 text-center text-sm text-pos-muted">
+                          Tap dishes on the menu
+                        </li>
+                      )}
+                      {lines.map((l) => (
+                        <li key={l.id} className="flex items-center gap-2 py-2">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[13.5px] font-medium">
+                              {l.name}
+                            </span>
+                            <span className="text-xs text-pos-muted tabular-nums">
+                              {taka(l.unit_price_cents)}
+                              {l.sent_qty > 0 && (
+                                <span className="ml-1.5 text-pos-teal">
+                                  · {l.sent_qty} in kitchen
+                                </span>
+                              )}
+                              {l.stock_item_id && (
+                                <span className="ml-1.5 text-pos-muted">· shop</span>
+                              )}
+                              {!l.stock_item_id && l.quantity > l.sent_qty && (
+                                <span className="ml-1.5 text-pos-gold-deep">
+                                  · {l.quantity - l.sent_qty} new
+                                </span>
+                              )}
+                            </span>
+                          </span>
                           <button
                             type="button"
-                            aria-label="More"
-                            className="grid size-9 place-items-center rounded-md hover:bg-pos-ground"
-                          >
-                            <MoreHorizontal size={18} />
-                          </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="font-sans">
-                          <DropdownMenuItem onSelect={() => setDialog("note")}>
-                            <StickyNote size={15} /> Name and note
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onSelect={() =>
-                              setPrintDoc({
-                                type: "receipt",
-                                ticketNo: ticket.ticket_no,
-                                place,
-                                items: lines,
-                                total,
-                                method: "Not paid yet",
-                                at: new Date().toISOString(),
-                              })
+                            aria-label={`One less ${l.name}`}
+                            onClick={() =>
+                              setQty({ id: lineKey(l)!, name: l.name }, l.quantity - 1)
                             }
+                            disabled={!lineKey(l) || l.quantity <= 0}
+                            className="grid size-9 place-items-center rounded-md border border-pos-line disabled:opacity-30"
                           >
-                            <Printer size={15} /> Print bill
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            className="text-red-700"
-                            onSelect={() => setDialog("cancel")}
+                            <Minus size={14} />
+                          </button>
+                          <span className="w-6 text-center text-sm tabular-nums">{l.quantity}</span>
+                          <button
+                            type="button"
+                            aria-label={`One more ${l.name}`}
+                            onClick={() =>
+                              setQty({ id: lineKey(l)!, name: l.name }, l.quantity + 1)
+                            }
+                            disabled={!lineKey(l)}
+                            className="grid size-9 place-items-center rounded-md border border-pos-line disabled:opacity-30"
                           >
-                            <X size={15} /> Cancel order
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </div>
-
-                  <ul className="mt-3 min-h-0 flex-1 divide-y divide-pos-line overflow-y-auto">
-                    {lines.length === 0 && (
-                      <li className="py-8 text-center text-sm text-pos-muted">
-                        Tap dishes on the menu
-                      </li>
-                    )}
-                    {lines.map((l) => (
-                      <li key={l.id} className="flex items-center gap-2 py-2">
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13.5px] font-medium">{l.name}</span>
-                          <span className="text-xs text-pos-muted tabular-nums">
-                            {taka(l.unit_price_cents)}
-                            {l.sent_qty > 0 && (
-                              <span className="ml-1.5 text-pos-teal">
-                                · {l.sent_qty} in kitchen
-                              </span>
-                            )}
-                            {l.stock_item_id && (
-                              <span className="ml-1.5 text-pos-muted">· shop</span>
-                            )}
-                            {!l.stock_item_id && l.quantity > l.sent_qty && (
-                              <span className="ml-1.5 text-pos-gold-deep">
-                                · {l.quantity - l.sent_qty} new
-                              </span>
-                            )}
+                            <Plus size={14} />
+                          </button>
+                          <span className="w-16 text-right text-sm font-medium tabular-nums">
+                            {taka(l.quantity * l.unit_price_cents)}
                           </span>
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={`One less ${l.name}`}
-                          onClick={() => setQty({ id: lineKey(l)!, name: l.name }, l.quantity - 1)}
-                          disabled={!lineKey(l) || l.quantity <= 0}
-                          className="grid size-9 place-items-center rounded-md border border-pos-line disabled:opacity-30"
-                        >
-                          <Minus size={14} />
-                        </button>
-                        <span className="w-6 text-center text-sm tabular-nums">{l.quantity}</span>
-                        <button
-                          type="button"
-                          aria-label={`One more ${l.name}`}
-                          onClick={() => setQty({ id: lineKey(l)!, name: l.name }, l.quantity + 1)}
-                          disabled={!lineKey(l)}
-                          className="grid size-9 place-items-center rounded-md border border-pos-line disabled:opacity-30"
-                        >
-                          <Plus size={14} />
-                        </button>
-                        <span className="w-16 text-right text-sm font-medium tabular-nums">
-                          {taka(l.quantity * l.unit_price_cents)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                        </li>
+                      ))}
+                    </ul>
 
-                  <div className="mt-3 border-t border-pos-line pt-3">
-                    <p className="flex items-baseline justify-between">
-                      <span className="text-sm text-pos-muted">Total</span>
-                      <span className="font-display text-[30px] leading-tight tabular-nums text-pos-ocean">
-                        {taka(total)}
-                      </span>
-                    </p>
-                    <Button
-                      onClick={() => void sendKot()}
-                      disabled={busy || newCount === 0}
-                      className="mt-2 h-11 w-full gap-2 border border-pos-ocean bg-white font-semibold text-pos-ocean hover:bg-pos-ground"
-                    >
-                      {busy ? (
-                        <LoaderCircle size={16} className="animate-spin" />
-                      ) : (
-                        <ChefHat size={16} />
-                      )}
-                      {newCount > 0 ? `Send ${newCount} to kitchen` : "Kitchen is up to date"}
-                    </Button>
-                    <div className="mt-2 grid grid-cols-2 gap-2">
+                    <div className="mt-3 border-t border-pos-line pt-3">
+                      <p className="flex items-baseline justify-between">
+                        <span className="text-sm text-pos-muted">Total</span>
+                        <span className="font-display text-[30px] leading-tight tabular-nums text-pos-ocean">
+                          {taka(total)}
+                        </span>
+                      </p>
                       <Button
-                        onClick={() => void afterQueue().then(() => setDialog("pay"))}
-                        disabled={!ticket || total <= 0}
-                        className="h-12 gap-1.5 bg-pos-ocean font-semibold text-white hover:bg-pos-ocean/90"
+                        onClick={() => void sendKot()}
+                        disabled={busy || newCount === 0}
+                        className="mt-2 h-11 w-full gap-2 border border-pos-ocean bg-white font-semibold text-pos-ocean hover:bg-pos-ground"
                       >
-                        <Wallet size={16} /> Pay now
+                        {busy ? (
+                          <LoaderCircle size={16} className="animate-spin" />
+                        ) : (
+                          <ChefHat size={16} />
+                        )}
+                        {newCount > 0 ? `Send ${newCount} to kitchen` : "Kitchen is up to date"}
                       </Button>
-                      <Button
-                        onClick={() => void afterQueue().then(() => setDialog("room"))}
-                        disabled={!ticket || total <= 0}
-                        className="h-12 gap-1.5 bg-pos-gold font-semibold text-pos-ocean hover:bg-pos-gold/85"
-                      >
-                        <UserRound size={16} /> To customer bill
-                      </Button>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        <Button
+                          onClick={() =>
+                            void saveCustomer()
+                              .then(afterQueue)
+                              .then(() => setDialog("pay"))
+                          }
+                          disabled={!ticket || total <= 0}
+                          className="h-12 gap-1.5 bg-pos-ocean font-semibold text-white hover:bg-pos-ocean/90"
+                        >
+                          <Wallet size={16} /> Pay now
+                        </Button>
+                        <Button
+                          onClick={() =>
+                            void saveCustomer()
+                              .then(afterQueue)
+                              .then(() => setDialog("room"))
+                          }
+                          disabled={!ticket || total <= 0}
+                          className="h-12 gap-1.5 bg-pos-gold font-semibold text-pos-ocean hover:bg-pos-gold/85"
+                        >
+                          <UserRound size={16} /> To customer bill
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                </>
-              )}
-            </section>
-          </div>
+                  </>
+                )}
+              </section>
+            </div>
+          </>
         )}
 
         {/* Phone: quick jump to the order */}
@@ -658,7 +763,7 @@ export function RestaurantPage() {
                 method,
                 at: new Date().toISOString(),
               });
-              setSel(null);
+              newSale();
             }}
           />
           <RoomDialog
@@ -666,22 +771,17 @@ export function RestaurantPage() {
             onClose={() => setDialog(null)}
             ticket={ticket}
             total={ticketTotal(ticket.items)}
-            onDone={() => setSel(null)}
+            onDone={newSale}
           />
           <CancelDialog
             open={dialog === "cancel"}
             onClose={() => setDialog(null)}
             ticket={ticket}
-            onDone={() => setSel(null)}
+            onDone={newSale}
           />
           <NoteDialog open={dialog === "note"} onClose={() => setDialog(null)} ticket={ticket} />
         </>
       )}
-      <CounterDialog
-        open={dialog === "counter"}
-        onClose={() => setDialog(null)}
-        onOpened={(id) => setSel({ kind: "ticket", id })}
-      />
     </>
   );
 }
@@ -1104,104 +1204,6 @@ function NoteDialog({
         >
           Save
         </Button>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function CounterDialog({
-  open,
-  onClose,
-  onOpened,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onOpened: (id: string) => void;
-}) {
-  const [phone, setPhone] = useState("");
-  const [label, setLabel] = useState("");
-  useEffect(() => {
-    setPhone("");
-    setLabel("");
-  }, [open]);
-  const { match } = useOpenAccountByPhone(phone, open);
-  const badPhone = phone.trim() !== "" && !phoneOk(phone);
-  const run = usePosAction(() =>
-    rpc(
-      supabase.rpc("pos_open_counter_ticket", {
-        p_label: label.trim() || match?.guest_name || "",
-        p_phone: phone.trim(),
-      }),
-    ),
-  );
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="font-sans sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Order without a table</DialogTitle>
-          <DialogDescription>
-            Counter, takeaway or room service. With a mobile number the order can go on the
-            customer's bill.
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          className="grid gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (badPhone) return;
-            run.mutate(undefined, {
-              onSuccess: (id) => {
-                onClose();
-                if (id) onOpened(id);
-              },
-              onError: (err) => toast.error(posError(err)),
-            });
-          }}
-        >
-          <div className="grid gap-1.5">
-            <Label htmlFor="c-phone">
-              Mobile number <span className="font-normal text-pos-muted">(optional)</span>
-            </Label>
-            <Input
-              id="c-phone"
-              type="tel"
-              inputMode="tel"
-              autoFocus
-              className="h-11 text-base"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="01712 345678"
-            />
-            {match && (
-              <p className="flex items-center gap-1.5 text-xs text-pos-teal">
-                <CircleCheck size={13} /> {match.guest_name}
-                {match.rooms.length > 0 && ` · ${match.rooms.join(", ")}`} · bill {match.account_no}
-              </p>
-            )}
-            {badPhone && <p className="text-xs text-red-700">Enter a valid mobile number</p>}
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="c-label">
-              Name <span className="font-normal text-pos-muted">(optional)</span>
-            </Label>
-            <Input
-              id="c-label"
-              className="h-11 text-base"
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              placeholder={match?.guest_name ?? "e.g. Takeaway Arif"}
-              maxLength={60}
-            />
-          </div>
-          <Button
-            type="submit"
-            className="h-11 bg-pos-ocean text-white hover:bg-pos-ocean/90"
-            disabled={run.isPending || badPhone}
-          >
-            {run.isPending && <LoaderCircle size={16} className="animate-spin" />}
-            Start order
-          </Button>
-        </form>
       </DialogContent>
     </Dialog>
   );

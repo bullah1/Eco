@@ -20,7 +20,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   ChefHat,
-  UtensilsCrossed,
+  ShoppingCart,
   Wallet,
   Users,
   Wifi,
@@ -182,6 +182,13 @@ function Frame({ children }: { children: ReactNode }) {
     },
     {
       section: "Front office",
+      to: "/pos/restaurant",
+      label: "POS",
+      Icon: ShoppingCart,
+      active: pathname.startsWith("/pos/restaurant"),
+    },
+    {
+      section: "Front office",
       to: "/pos/bookings",
       label: "Booking history",
       short: "Bookings",
@@ -212,21 +219,14 @@ function Frame({ children }: { children: ReactNode }) {
       active: pathname.startsWith("/pos/tasks"),
     },
     {
-      section: "Restaurant",
-      to: "/pos/restaurant",
-      label: "Restaurant",
-      Icon: UtensilsCrossed,
-      active: pathname.startsWith("/pos/restaurant"),
-    },
-    {
-      section: "Restaurant",
+      section: "Kitchen & stock",
       to: "/pos/kitchen",
       label: "Kitchen",
       Icon: ChefHat,
       active: pathname.startsWith("/pos/kitchen"),
     },
     {
-      section: "Restaurant",
+      section: "Kitchen & stock",
       to: "/pos/stock",
       label: "Stock & shop",
       short: "Stock",
@@ -303,7 +303,7 @@ function Frame({ children }: { children: ReactNode }) {
     (!drawer.data && drawer.data !== undefined) ||
     moreItems.some((n) => "badge" in n && (n.badge ?? 0) > 0);
 
-  const sections = ["Front office", "Restaurant", "Money", "Settings"]
+  const sections = ["Front office", "Kitchen & stock", "Money", "Settings"]
     .map((title) => ({ title, items: nav.filter((n) => n.section === title) }))
     .filter((s) => s.items.length > 0);
 
