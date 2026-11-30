@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { itemValue, stockReport, supplierNames, type MoveForReport } from "./pos-inventory";
+import {
+  itemValue,
+  stockReport,
+  supplierLedger,
+  supplierNames,
+  type MoveForReport,
+} from "./pos-inventory";
 
 const mv = (extra: Partial<MoveForReport>): MoveForReport => ({
   item_id: "water",
@@ -52,5 +58,73 @@ describe("inventory report", () => {
         { supplier: "Cox Bazar Fish" },
       ]),
     ).toEqual(["Teknaf Traders", "Cox Bazar Fish"]);
+  });
+});
+
+describe("supplier ledger", () => {
+  it("runs what is owed through purchases and payments", () => {
+    const l = supplierLedger(
+      [
+        {
+          id: "p1",
+          purchase_no: "P0001",
+          purchase_date: "2026-11-28",
+          created_at: "2026-11-28T04:00:00Z",
+          total_cents: 50000,
+          paid: "not_paid",
+          invoice_ref: "",
+          voided_at: null,
+        },
+        {
+          id: "p2",
+          purchase_no: "P0002",
+          purchase_date: "2026-11-29",
+          created_at: "2026-11-29T04:00:00Z",
+          total_cents: 9000,
+          paid: "paid",
+          invoice_ref: "A1",
+          voided_at: null,
+        },
+        {
+          id: "p3",
+          purchase_no: "P0003",
+          purchase_date: "2026-11-30",
+          created_at: "2026-11-30T04:00:00Z",
+          total_cents: 20000,
+          paid: "not_paid",
+          invoice_ref: "",
+          voided_at: null,
+        },
+      ],
+      [
+        {
+          id: "y1",
+          amount_cents: 30000,
+          method: "cash",
+          reference: "",
+          note: "",
+          created_at: "2026-11-29T10:00:00Z",
+          created_by_name: "Rakib",
+          voided_at: null,
+        },
+        {
+          id: "y2",
+          amount_cents: 5000,
+          method: "cash",
+          reference: "",
+          note: "",
+          created_at: "2026-11-30T10:00:00Z",
+          created_by_name: "Rakib",
+          voided_at: "2026-11-30T11:00:00Z",
+        },
+      ],
+    );
+    expect(l.map((r) => [r.id, r.due_after])).toEqual([
+      ["y2", 40000],
+      ["p3", 40000],
+      ["y1", 20000],
+      ["p2", 50000],
+      ["p1", 50000],
+    ]);
   });
 });

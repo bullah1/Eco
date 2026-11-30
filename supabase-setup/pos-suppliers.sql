@@ -1,0 +1,16 @@
+-- POS: suppliers, what we owe them and payments to them. (Applied as migrations
+-- pos_suppliers and pos_suppliers_fix_trigger; the full SQL is stored in
+-- supabase_migrations.schema_migrations on the project.)
+--
+-- suppliers(name unique, phone, address, note, is_active)
+-- stock_purchases.supplier_id: set by trigger pos_purchase_supplier from the supplier name
+--   (an unknown name adds a new supplier).
+-- supplier_payments(supplier_id, amount_cents, method, reference, note, expense_id, voided_at)
+-- pos_save_supplier(p_id, p_name, p_phone, p_address, p_note, p_active) -> uuid
+-- pos_supplier_balances() -> one row per supplier: purchases, bought, unpaid, paid, due, last_purchase
+--   due = purchases saved as "not paid" - payments to the supplier
+-- pos_pay_supplier(p_supplier, p_amount_cents, p_method, p_reference, p_from_drawer, p_note)
+--   pays all or part of what is owed, never more; also saved as a Market expense
+-- pos_void_supplier_payment(p_payment, p_reason)  admin; removes its expense too
+-- trigger pos_purchase_void_check: an unpaid purchase cannot be undone if the supplier was
+--   already paid for it (undo the payment first)

@@ -190,3 +190,168 @@ export function stockReport(moves: MoveForReport[]) {
   );
   return { rows, totals: { ...totals, profitCents: totals.salesCents - totals.costCents } };
 }
+
+/* ---------- suppliers ---------- */
+
+export type SupplierRow = {
+  id: string;
+  name: string;
+  phone: string;
+  address: string;
+  note: string;
+  is_active: boolean;
+  purchases: number;
+  bought_cents: number;
+  unpaid_cents: number;
+  paid_cents: number;
+  due_cents: number;
+  last_purchase: string | null;
+};
+
+export function useSuppliers(enabled = true) {
+  return useQuery({
+    queryKey: ["pos", "suppliers"],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("pos_supplier_balances");
+      if (error) {
+        if (isNotSetUp(error)) return { notSetUp: true, rows: [] as SupplierRow[] };
+        throw error;
+      }
+      return {
+        notSetUp: false,
+        rows: (data ?? []).map((r) => ({
+          ...r,
+          bought_cents: Number(r.bought_cents),
+          unpaid_cents: Number(r.unpaid_cents),
+          paid_cents: Number(r.paid_cents),
+          due_cents: Number(r.due_cents),
+        })) as SupplierRow[],
+      };
+    },
+  });
+}
+
+export type LedgerEntry = {
+  id: string;
+  kind: "purchase" | "payment";
+  date: string;
+  at: string;
+  title: string;
+  detail: string;
+  /** What this adds to what we owe (unpaid purchase +, payment -, paid purchase 0). */
+  owe_cents: number;
+  amount_cents: number;
+  voided: boolean;
+  due_after: number;
+};
+
+type LedgerPurchase = Pick<
+  Purchase,
+  | "id"
+  | "purchase_no"
+  | "purchase_date"
+  | "created_at"
+  | "total_cents"
+  | "paid"
+  | "invoice_ref"
+  | "voided_at"
+>;
+type LedgerPayment = {
+  id: string;
+  amount_cents: number;
+  method: string;
+  reference: string;
+  note: string;
+  created_at: string;
+  created_by_name: string;
+  voided_at: string | null;
+};
+
+const METHOD_LABEL: Record<string, string> = {
+  cash: "Cash",
+  bkash: "bKash",
+  nagad: "Nagad",
+  card: "Card",
+  bank: "Bank",
+};
+
+/** Purchases and payments in date order with what was owed after each, newest first. */
+export function supplierLedger(purchases: LedgerPurchase[], payments: LedgerPayment[]) {
+  const dhakaDate = (iso: string) =>
+    new Date(new Date(iso).getTime() + 6 * 3600_000).toISOString().slice(0, 10);
+  const rows: Omit<LedgerEntry, "due_after">[] = [
+    ...purchases.map((p) => ({
+      id: p.id,
+      kind: "purchase" as const,
+      date: p.purchase_date,
+      at: p.created_at,
+      title: `Purchase ${p.purchase_no}`,
+      detail: [
+        p.paid === "paid" ? "paid at purchase" : "not paid",
+        p.invoice_ref && `invoice ${p.invoice_ref}`,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      owe_cents: p.voided_at || p.paid === "paid" ? 0 : p.total_cents,
+      amount_cents: p.total_cents,
+      voided: Boolean(p.voided_at),
+    })),
+    ...payments.map((p) => ({
+      id: p.id,
+      kind: "payment" as const,
+      date: dhakaDate(p.created_at),
+      at: p.created_at,
+      title: "Payment",
+      detail: [METHOD_LABEL[p.method] ?? p.method, p.reference, p.note, p.created_by_name && `by ${p.created_by_name}`]
+        .filter(Boolean)
+        .join(" · "),
+      owe_cents: p.voided_at ? 0 : -p.amount_cents,
+      amount_cents: p.amount_cents,
+      voided: Boolean(p.voided_at),
+    })),
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at));
+  let due = 0;
+  const out = rows.map((r) => {
+    due += r.owe_cents;
+    return { ...r, due_after: due };
+  });
+  return out.reverse();
+}
+
+export function useSupplierLedger(supplierId: string | null) {
+  return useQuery({
+    queryKey: ["pos", "supplier-ledger", supplierId],
+    enabled: Boolean(supplierId),
+    queryFn: async () => {
+      const [p, y] = await Promise.all([
+        supabase
+          .from("stock_purchases")
+          .select(
+            "id, purchase_no, purchase_date, created_at, total_cents, paid, invoice_ref, voided_at",
+          )
+          .eq("supplier_id", supplierId!)
+          .order("purchase_date")
+          .limit(2000),
+        supabase
+          .from("supplier_payments")
+          .select(
+            "id, amount_cents, method, reference, note, created_at, created_by_name, voided_at",
+          )
+          .eq("supplier_id", supplierId!)
+          .order("created_at")
+          .limit(2000),
+      ]);
+      if (p.error) throw p.error;
+      if (y.error) throw y.error;
+      return supplierLedger(
+        (p.data ?? []).map((r) => ({
+          ...r,
+          paid: r.paid as Purchase["paid"],
+          total_cents: Number(r.total_cents),
+        })),
+        (y.data ?? []).map((r) => ({ ...r, amount_cents: Number(r.amount_cents) })),
+      );
+    },
+  });
+}

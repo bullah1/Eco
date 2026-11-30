@@ -314,6 +314,7 @@ export type Database = {
           purchase_date: string
           purchase_no: string
           supplier: string
+          supplier_id: string | null
           total_cents: number
           void_reason: string | null
           voided_at: string | null
@@ -330,6 +331,7 @@ export type Database = {
           purchase_date: string
           purchase_no?: string
           supplier?: string
+          supplier_id?: string | null
           total_cents: number
           void_reason?: string | null
           voided_at?: string | null
@@ -346,6 +348,7 @@ export type Database = {
           purchase_date?: string
           purchase_no?: string
           supplier?: string
+          supplier_id?: string | null
           total_cents?: number
           void_reason?: string | null
           voided_at?: string | null
@@ -383,6 +386,81 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      suppliers: {
+        Row: {
+          address: string
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          note: string
+          phone: string
+        }
+        Insert: {
+          address?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          note?: string
+          phone?: string
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          note?: string
+          phone?: string
+        }
+        Relationships: []
+      }
+      supplier_payments: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          created_by: string | null
+          created_by_name: string
+          expense_id: string | null
+          id: string
+          method: string
+          note: string
+          reference: string
+          supplier_id: string
+          void_reason: string | null
+          voided_at: string | null
+        }
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string
+          expense_id?: string | null
+          id?: string
+          method: string
+          note?: string
+          reference?: string
+          supplier_id: string
+          void_reason?: string | null
+          voided_at?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string
+          expense_id?: string | null
+          id?: string
+          method?: string
+          note?: string
+          reference?: string
+          supplier_id?: string
+          void_reason?: string | null
+          voided_at?: string | null
+        }
+        Relationships: []
       }
       stock_moves: {
         Row: {
@@ -1502,6 +1580,46 @@ export type Database = {
         }
         Returns: string
       }
+      pos_save_supplier: {
+        Args: {
+          p_active: boolean
+          p_address: string
+          p_id: string | null
+          p_name: string
+          p_note: string
+          p_phone: string
+        }
+        Returns: string
+      }
+      pos_supplier_balances: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          address: string
+          bought_cents: number
+          due_cents: number
+          id: string
+          is_active: boolean
+          last_purchase: string | null
+          name: string
+          note: string
+          paid_cents: number
+          phone: string
+          purchases: number
+          unpaid_cents: number
+        }[]
+      }
+      pos_pay_supplier: {
+        Args: {
+          p_amount_cents: number
+          p_from_drawer: boolean
+          p_method: string
+          p_note: string
+          p_reference: string
+          p_supplier: string
+        }
+        Returns: string
+      }
+      pos_void_supplier_payment: { Args: { p_payment: string; p_reason: string }; Returns: undefined }
       pos_stock_purchase: {
         Args: {
           p_date: string

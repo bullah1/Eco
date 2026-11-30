@@ -32,6 +32,7 @@ import {
   stockReport,
   supplierNames,
   usePurchases,
+  useSuppliers,
   useStockMovesBetween,
   type Purchase,
 } from "@/lib/pos-inventory";
@@ -79,6 +80,7 @@ export function PurchasesTab({ items }: { items: StockItem[] }) {
   const range = periodRange(period, today);
   const q = usePurchases(range.from, range.to);
   const all = usePurchases(addDays(today, -365), range.to);
+  const suppliers = useSuppliers();
   const [creating, setCreating] = useState(false);
   const [undoing, setUndoing] = useState<Purchase | null>(null);
   const { isAdmin } = usePos();
@@ -182,7 +184,10 @@ export function PurchasesTab({ items }: { items: StockItem[] }) {
         open={creating}
         onClose={() => setCreating(false)}
         items={items}
-        suppliers={supplierNames(all.data?.rows ?? [])}
+        suppliers={[
+          ...(suppliers.data?.rows ?? []).filter((x) => x.is_active).map((x) => x.name),
+          ...supplierNames(all.data?.rows ?? []),
+        ].filter((n, i, arr) => arr.findIndex((m) => m.toLowerCase() === n.toLowerCase()) === i)}
       />
       <UndoDialog purchase={undoing} onClose={() => setUndoing(null)} />
     </div>

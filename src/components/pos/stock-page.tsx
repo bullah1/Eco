@@ -19,12 +19,14 @@ import { isLow, qty, useStock, type StockItem, type StockMove } from "@/lib/pos-
 import { itemValue } from "@/lib/pos-inventory";
 import { LoadState, PageTitle, Panel, SetupNotice } from "./pos-shell";
 import { PurchasesTab, StockReportTab } from "./purchases";
+import { SuppliersTab } from "./suppliers";
 
-type Tab = "shop" | "kitchen" | "purchases" | "report";
+type Tab = "shop" | "kitchen" | "purchases" | "suppliers" | "report";
 const TABS: { id: Tab; label: string }[] = [
   { id: "shop", label: "Shop products" },
   { id: "kitchen", label: "Kitchen items" },
   { id: "purchases", label: "Purchases" },
+  { id: "suppliers", label: "Suppliers" },
   { id: "report", label: "Report" },
 ];
 
@@ -114,6 +116,7 @@ export function StockPage() {
       {stock.data && !stock.data.notSetUp && tab === "purchases" && (
         <PurchasesTab items={stock.data.items} />
       )}
+      {stock.data && !stock.data.notSetUp && tab === "suppliers" && <SuppliersTab />}
       {stock.data && !stock.data.notSetUp && tab === "report" && (
         <StockReportTab items={stock.data.items} />
       )}
