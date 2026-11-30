@@ -1,7 +1,7 @@
 import { useRouterState } from "@tanstack/react-router";
 import { BedDouble, MessageCircle, Phone, UserRoundCheck, Coffee, Wallet } from "lucide-react";
 
-import { resortContact } from "@/lib/resort-content";
+import { homeFaqs, useSiteContent } from "@/lib/site-content";
 
 const promises = [
   { Icon: UserRoundCheck, title: "No account needed", copy: "Book with your name and mobile" },
@@ -38,7 +38,7 @@ export function TrustStrip() {
 /** Floating WhatsApp / call button. Appears once a number is set in resort-content.ts. */
 export function ContactFloat() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { whatsapp, phone } = resortContact;
+  const { whatsapp, phone } = useSiteContent().contact;
   if (!whatsapp && !phone) return null;
   if (pathname.startsWith("/admin")) return null;
   const href = whatsapp

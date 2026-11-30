@@ -27,9 +27,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { resortContact, travelGuide } from "@/lib/resort-content";
+import { travelGuide } from "@/lib/resort-content";
 import { kindLabel, ticketKinds, type TicketKind } from "@/lib/tickets";
 import { formatMoney } from "@/lib/room-booking";
+import { homeFaqs, useSiteContent } from "@/lib/site-content";
 
 const icons: Record<TicketKind, LucideIcon> = {
   bus: Bus,
@@ -67,6 +68,7 @@ const inputCls =
   "h-12 w-full min-w-0 rounded-none border-0 border-b border-border bg-transparent px-0 text-base shadow-none focus-visible:border-primary focus-visible:ring-0";
 
 export function TravelPage() {
+  const resortContact = useSiteContent().contact;
   const [picked, setPicked] = useState<TicketKind[]>([]);
   const [legs, setLegs] = useState<Partial<Record<TicketKind, Leg>>>({});
   const [more, setMore] = useState<TicketKind | null>(null);

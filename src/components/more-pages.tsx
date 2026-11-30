@@ -24,13 +24,8 @@ import {
 } from "@/components/home-sections";
 import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/room-booking";
-import {
-  faqGroups,
-  heroSlides,
-  packageIncludes,
-  policySections,
-  resortContact,
-} from "@/lib/resort-content";
+import { heroSlides, packageIncludes } from "@/lib/resort-content";
+import { homeFaqs, useSiteContent } from "@/lib/site-content";
 
 const wrap = "mx-auto max-w-[1180px]";
 const pad = "px-6 py-16 sm:px-8 sm:py-24 lg:py-28";
@@ -230,6 +225,7 @@ export function PackagesPage() {
 /* ---------------- FAQ ---------------- */
 
 export function FaqPage() {
+  const faqGroups = useSiteContent().faq;
   return (
     <>
       <PageHero
@@ -288,7 +284,7 @@ export function FaqPage() {
 }
 
 function ContactLine() {
-  const c = resortContact;
+  const c = useSiteContent().contact;
   return (
     <div className="flex flex-wrap items-center gap-4 border-t border-border pt-8">
       <p className="text-[15px] text-primary">Still have a question?</p>
@@ -327,6 +323,7 @@ export function ReviewsPage() {
 /* ---------------- Policies ---------------- */
 
 export function PoliciesPage() {
+  const policySections = useSiteContent().policies;
   return (
     <>
       <PageHero

@@ -73,6 +73,24 @@ type AdminPanelKey =
   | "menu";
 
 export function AdminPage() {
+  // /admin?tab=menu opens a tab directly (used by the POS Website page).
+  const [initialTab] = useState(() => {
+    if (typeof window === "undefined") return "rooms";
+    const t = new URLSearchParams(window.location.search).get("tab") ?? "";
+    return [
+      "rooms",
+      "bookings",
+      "orders",
+      "menu",
+      "guests",
+      "addons",
+      "gallery",
+      "reviews",
+      "content",
+    ].includes(t)
+      ? t
+      : "rooms";
+  });
   const user = useCurrentUser();
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["admin-overview", user?.id],
@@ -146,7 +164,7 @@ export function AdminPage() {
                 );
               })}
             </div>
-            <Tabs defaultValue="rooms" className="mt-10">
+            <Tabs defaultValue={initialTab} className="mt-10">
               <TabsList className="h-auto flex-wrap justify-start gap-1 rounded-none bg-transparent p-0">
                 <TabsTrigger
                   className="rounded-none border-b-2 border-transparent px-4 py-3 data-[state=active]:border-resort-gold data-[state=active]:bg-transparent data-[state=active]:shadow-none"

@@ -19,12 +19,14 @@ import {
   PackagesSection,
   TravelGuideSection,
 } from "@/components/home-sections";
+import { homeFaqs, useSiteContent } from "@/lib/site-content";
 
 const field =
   "mt-1 h-11 w-full border border-border bg-resort-white px-3 text-base sm:text-sm text-foreground outline-none transition-colors focus:border-resort-teal focus-visible:ring-2 focus-visible:ring-resort-teal/30";
 
 function Hero() {
   const [index, setIndex] = useState(0);
+  const text = useSiteContent().hero;
   const count = heroSlides.length;
   const go = (step: number) => setIndex((current) => (current + step + count) % count);
 
@@ -35,7 +37,7 @@ function Hero() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
-  const slide = heroSlides[index]!;
+  const slide = { ...heroSlides[index]!, ...(text[index] ?? {}) };
 
   return (
     <section
@@ -45,7 +47,7 @@ function Hero() {
     >
       {heroSlides.map((item, i) => (
         <div
-          key={item.title}
+          key={item.alt}
           className="hero-slide absolute inset-0 -z-20"
           data-active={i === index ? "true" : "false"}
           style={{ opacity: i === index ? 1 : 0 }}
@@ -225,6 +227,7 @@ function BookingBar() {
 }
 
 function Welcome() {
+  const welcomeText = useSiteContent().welcome;
   return (
     <section className="bg-resort-white px-6 pb-16 pt-14 sm:px-8 sm:pb-24 sm:pt-20 lg:pb-32 lg:pt-28">
       <div className="mx-auto grid max-w-[1180px] items-center gap-14 lg:grid-cols-[1.05fr_1fr] lg:gap-20">
@@ -241,11 +244,11 @@ function Welcome() {
         <Reveal delay={120}>
           <p className="text-[13px] font-medium text-resort-ocean">Welcome</p>
           <h2 className="mt-3 text-[34px] leading-[1.15] text-primary sm:text-[44px]">
-            {welcome.title}
+            {welcomeText.title}
           </h2>
           <span className="gold-rule mt-5" />
-          <p className="mt-6 font-display text-xl leading-8 text-primary/85">{welcome.lead}</p>
-          <p className="mt-5 text-[15px] leading-7 text-muted-foreground">{welcome.copy}</p>
+          <p className="mt-6 font-display text-xl leading-8 text-primary/85">{welcomeText.lead}</p>
+          <p className="mt-5 text-[15px] leading-7 text-muted-foreground">{welcomeText.copy}</p>
           <Button
             asChild
             className="mt-9 h-12 rounded-none bg-resort-gold px-8 text-[13px] font-medium text-resort-wood transition-colors hover:bg-primary hover:text-primary-foreground"

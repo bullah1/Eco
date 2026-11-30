@@ -546,6 +546,12 @@ export type Database = {
         }
         Relationships: []
       }
+      site_settings: {
+        Row: { key: string; updated_at: string; updated_by_name: string; value: Json }
+        Insert: { key: string; updated_at?: string; updated_by_name?: string; value: Json }
+        Update: { key?: string; updated_at?: string; updated_by_name?: string; value?: Json }
+        Relationships: []
+      }
       stock_moves: {
         Row: {
           change: number
@@ -1761,6 +1767,8 @@ export type Database = {
         Returns: undefined
       }
       pos_ticket_cancel: { Args: { p_id: string; p_reason: string }; Returns: undefined }
+      pos_site_save: { Args: { p_key: string; p_value: Json }; Returns: undefined }
+      pos_site_reset: { Args: { p_key: string }; Returns: undefined }
       pos_stock_purchase: {
         Args: {
           p_date: string

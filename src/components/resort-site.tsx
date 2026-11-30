@@ -21,9 +21,9 @@ import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { useCurrentUser } from "@/lib/auth-context";
 import { supabase } from "@/integrations/supabase/client";
-import { resortContact } from "@/lib/resort-content";
 import { ContactFloat } from "@/components/trust";
 import { useCart } from "@/lib/cart";
+import { homeFaqs, useSiteContent } from "@/lib/site-content";
 
 type NavItem = {
   label: string;
@@ -54,6 +54,7 @@ const navigation: NavItem[] = [
 
 function TopBar() {
   const user = useCurrentUser();
+  const resortContact = useSiteContent().contact;
   return (
     <div className="hidden bg-resort-wood text-[12px] text-resort-cream/75 md:block">
       <div className="mx-auto flex h-9 max-w-[1240px] items-center justify-between px-8">
@@ -320,7 +321,7 @@ function MobileTabBar() {
 }
 
 export function ResortFooter() {
-  const c = resortContact;
+  const c = useSiteContent().contact;
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Phones keep the booking flow focused: no footer under the fixed action bar.
   const inBooking = pathname.startsWith("/booking");

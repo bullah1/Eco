@@ -22,6 +22,7 @@ import {
   ChefHat,
   ShoppingCart,
   Ticket,
+  Globe,
   Wallet,
   Users,
   Wifi,
@@ -286,6 +287,14 @@ function Frame({ children }: { children: ReactNode }) {
     },
     ...(isAdmin
       ? [
+          {
+            section: "Settings",
+            to: "/pos/website",
+            label: "Website",
+            short: "Website",
+            Icon: Globe,
+            active: pathname.startsWith("/pos/website"),
+          },
           {
             section: "Settings",
             to: "/pos/prices",

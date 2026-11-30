@@ -36,8 +36,6 @@ import { SectionHeading } from "@/components/resort-site";
 import {
   activities,
   dining,
-  facilities,
-  faqs,
   galleryCategories,
   heroSlides,
   indoorGames,
@@ -50,6 +48,7 @@ import { stayConcepts } from "@/lib/resort-data";
 import { supabase } from "@/integrations/supabase/client";
 import { getRoomMedia } from "@/lib/room-media";
 import { formatMoney } from "@/lib/room-booking";
+import { homeFaqs, useSiteContent } from "@/lib/site-content";
 
 const wrap = "mx-auto max-w-[1180px]";
 const pad = "px-6 py-16 sm:px-8 sm:py-24 lg:py-28";
@@ -293,6 +292,7 @@ export function HomeRooms({ layout = "carousel" }: { layout?: "carousel" | "grid
 const facilityIcons = [Waves, UtensilsCrossed, Ship, ConciergeBell, Wifi, Zap];
 
 export function FacilitiesSection() {
+  const site = useSiteContent();
   return (
     <section className={`bg-resort-white ${pad}`}>
       <div className={wrap}>
@@ -304,7 +304,7 @@ export function FacilitiesSection() {
           />
         </Reveal>
         <ul className="mx-auto mt-10 grid max-w-[980px] grid-cols-2 gap-x-5 gap-y-8 sm:mt-16 sm:gap-x-12 sm:gap-y-12 lg:grid-cols-3">
-          {facilities.map((item, i) => {
+          {site.facilities.map((item, i) => {
             const Icon = facilityIcons[i % facilityIcons.length] ?? Waves;
             return (
               <Reveal
@@ -396,8 +396,8 @@ export function ActivitiesSection() {
             <article key={item.name} className={`group relative overflow-hidden ${swipeItem}`}>
               <div className="sagara-image-frame aspect-[3/4]">
                 <img
-                  src={item.image.src}
-                  alt={item.image.alt}
+                  src={packages[i % packages.length]!.image.src}
+                  alt={packages[i % packages.length]!.image.alt}
                   loading="lazy"
                   className="size-full object-cover"
                 />
@@ -476,6 +476,7 @@ export function IndoorGamesSection() {
 /* ---------- Packages ---------- */
 
 export function PackagesSection() {
+  const site = useSiteContent();
   return (
     <section className="relative bg-resort-white px-6 pb-16 sm:px-8 sm:pb-24 lg:pb-28">
       <div className="absolute inset-x-0 top-0 h-[340px] bg-resort-gold sm:h-[360px]" />
@@ -492,12 +493,12 @@ export function PackagesSection() {
           </p>
         </Reveal>
         <Reveal className={`mt-10 sm:mt-12 ${swipeRow} sm:grid-cols-2 lg:grid-cols-3`}>
-          {packages.map((item) => (
+          {site.packages.map((item, i) => (
             <article key={item.name} className={`group flex flex-col bg-resort-white ${swipeItem}`}>
               <div className="sagara-image-frame aspect-[4/3]">
                 <img
-                  src={item.image.src}
-                  alt={item.image.alt}
+                  src={packages[i % packages.length]!.image.src}
+                  alt={packages[i % packages.length]!.image.alt}
                   loading="lazy"
                   className="size-full object-cover"
                 />
@@ -508,7 +509,9 @@ export function PackagesSection() {
                 <span className="mt-6 block h-px w-10 bg-border" />
                 <div className="mt-5 flex items-center justify-between gap-3">
                   <p className="leading-tight">
-                    <span className="font-display text-lg text-primary">Price on request</span>
+                    <span className="font-display text-lg text-primary">
+                      {item.price.trim() || "Price on request"}
+                    </span>
                     <span className="block text-xs text-muted-foreground">{item.validity}</span>
                   </p>
                   <Button asChild className={goldButton}>
@@ -645,7 +648,8 @@ export function TravelGuideSection() {
 /* ---------- Contact and FAQ ---------- */
 
 export function ContactFaqSection() {
-  const c = resortContact;
+  const site = useSiteContent();
+  const c = { ...site.contact, mapQuery: resortContact.mapQuery };
   const maps = `https://www.google.com/maps?q=${c.mapQuery}`;
   return (
     <section className={`bg-resort-cream ${pad}`}>
@@ -697,7 +701,7 @@ export function ContactFaqSection() {
         <Reveal delay={120}>
           <SectionHeading eyebrow="Questions" title="Good to know" />
           <Accordion type="single" collapsible className="mt-8 border-t border-border">
-            {faqs.map((f, i) => (
+            {homeFaqs(site.faq).map((f, i) => (
               <AccordionItem key={f.q} value={`f${i}`} className="border-border">
                 <AccordionTrigger className="py-5 text-left text-[15px] font-medium text-primary hover:no-underline">
                   {f.q}

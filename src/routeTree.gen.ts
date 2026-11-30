@@ -45,6 +45,7 @@ import { Route as PosStaffRouteImport } from './routes/pos.staff'
 import { Route as PosStockRouteImport } from './routes/pos.stock'
 import { Route as PosTasksRouteImport } from './routes/pos.tasks'
 import { Route as PosTicketsRouteImport } from './routes/pos.tickets'
+import { Route as PosWebsiteRouteImport } from './routes/pos.website'
 import { Route as RoomsSlugRouteImport } from './routes/rooms.$slug'
 import { Route as PosAccountIdRouteImport } from './routes/pos.account.$id'
 
@@ -228,6 +229,11 @@ const PosTicketsRoute = PosTicketsRouteImport.update({
   path: '/tickets',
   getParentRoute: () => PosRoute,
 } as any)
+const PosWebsiteRoute = PosWebsiteRouteImport.update({
+  id: '/website',
+  path: '/website',
+  getParentRoute: () => PosRoute,
+} as any)
 const RoomsSlugRoute = RoomsSlugRouteImport.update({
   id: '/rooms/$slug',
   path: '/rooms/$slug',
@@ -275,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/pos/stock': typeof PosStockRoute
   '/pos/tasks': typeof PosTasksRoute
   '/pos/tickets': typeof PosTicketsRoute
+  '/pos/website': typeof PosWebsiteRoute
   '/rooms/$slug': typeof RoomsSlugRoute
   '/pos/': typeof PosIndexRoute
   '/pos/account/$id': typeof PosAccountIdRoute
@@ -314,6 +321,7 @@ export interface FileRoutesByTo {
   '/pos/stock': typeof PosStockRoute
   '/pos/tasks': typeof PosTasksRoute
   '/pos/tickets': typeof PosTicketsRoute
+  '/pos/website': typeof PosWebsiteRoute
   '/rooms/$slug': typeof RoomsSlugRoute
   '/pos': typeof PosIndexRoute
   '/pos/account/$id': typeof PosAccountIdRoute
@@ -355,6 +363,7 @@ export interface FileRoutesById {
   '/pos/stock': typeof PosStockRoute
   '/pos/tasks': typeof PosTasksRoute
   '/pos/tickets': typeof PosTicketsRoute
+  '/pos/website': typeof PosWebsiteRoute
   '/rooms/$slug': typeof RoomsSlugRoute
   '/pos/': typeof PosIndexRoute
   '/pos/account/$id': typeof PosAccountIdRoute
@@ -397,6 +406,7 @@ export interface FileRouteTypes {
     | '/pos/stock'
     | '/pos/tasks'
     | '/pos/tickets'
+    | '/pos/website'
     | '/rooms/$slug'
     | '/pos/'
     | '/pos/account/$id'
@@ -436,6 +446,7 @@ export interface FileRouteTypes {
     | '/pos/stock'
     | '/pos/tasks'
     | '/pos/tickets'
+    | '/pos/website'
     | '/rooms/$slug'
     | '/pos'
     | '/pos/account/$id'
@@ -476,6 +487,7 @@ export interface FileRouteTypes {
     | '/pos/stock'
     | '/pos/tasks'
     | '/pos/tickets'
+    | '/pos/website'
     | '/rooms/$slug'
     | '/pos/'
     | '/pos/account/$id'
@@ -757,6 +769,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PosTicketsRouteImport
       parentRoute: typeof PosRoute
     }
+    '/pos/website': {
+      id: '/pos/website'
+      path: '/website'
+      fullPath: '/pos/website'
+      preLoaderRoute: typeof PosWebsiteRouteImport
+      parentRoute: typeof PosRoute
+    }
     '/rooms/$slug': {
       id: '/rooms/$slug'
       path: '/rooms/$slug'
@@ -792,6 +811,7 @@ interface PosRouteChildren {
   PosStockRoute: typeof PosStockRoute
   PosTasksRoute: typeof PosTasksRoute
   PosTicketsRoute: typeof PosTicketsRoute
+  PosWebsiteRoute: typeof PosWebsiteRoute
   PosIndexRoute: typeof PosIndexRoute
   PosAccountIdRoute: typeof PosAccountIdRoute
 }
@@ -814,6 +834,7 @@ const PosRouteChildren: PosRouteChildren = {
   PosStockRoute: PosStockRoute,
   PosTasksRoute: PosTasksRoute,
   PosTicketsRoute: PosTicketsRoute,
+  PosWebsiteRoute: PosWebsiteRoute,
   PosIndexRoute: PosIndexRoute,
   PosAccountIdRoute: PosAccountIdRoute,
 }
