@@ -1725,6 +1725,21 @@ export type Database = {
         Args: { p_days?: number }
         Returns: { menu_item_id: string | null; sold: number; stock_item_id: string | null }[]
       }
+      find_ticket_requests: {
+        Args: { p_phone: string; p_request_no?: string }
+        Returns: {
+          created_at: string
+          from_place: string
+          kind: string
+          passengers: number
+          request_no: string
+          status: string
+          ticket_ref: string
+          to_place: string
+          total_cents: number
+          travel_date: string
+        }[]
+      }
       request_tickets: {
         Args: { p_booking_ref: string; p_email: string; p_name: string; p_phone: string; p_requests: Json }
         Returns: string[]

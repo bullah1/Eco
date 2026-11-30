@@ -219,6 +219,7 @@ export function TicketsPage() {
               </div>
               <span className="shrink-0 text-xs text-pos-muted tabular-nums">{r.request_no}</span>
             </div>
+            {r.status !== "cancelled" && <Progress status={r.status} />}
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-pos-ground/60 px-3 py-2 text-sm">
               <span className="font-medium">{r.guest_name}</span>
               <a
@@ -574,5 +575,31 @@ function CancelDialog({ req, onClose }: { req: TicketRequest | null; onClose: ()
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+const STEPS: { s: TicketStatus; label: string }[] = [
+  { s: "new", label: "Call guest" },
+  { s: "quoted", label: "Price told" },
+  { s: "billed", label: "Paid on bill" },
+  { s: "issued", label: "Ticket given" },
+];
+
+/** Where this request is: call → price → bill → ticket. */
+function Progress({ status }: { status: TicketStatus }) {
+  const at = STEPS.findIndex((x) => x.s === status);
+  return (
+    <ol className="mt-3 grid grid-cols-4 gap-1" aria-label="Progress">
+      {STEPS.map((x, i) => (
+        <li key={x.s} className="grid gap-1">
+          <span className={`h-1.5 rounded-full ${i <= at ? "bg-pos-ocean" : "bg-pos-line"}`} />
+          <span
+            className={`text-[11px] ${i === at ? "font-semibold text-pos-ocean" : "text-pos-muted"}`}
+          >
+            {x.label}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
