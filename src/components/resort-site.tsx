@@ -27,15 +27,17 @@ import { useCart } from "@/lib/cart";
 
 type NavItem = {
   label: string;
-  to: "/" | "/stays" | "/experiences" | "/gallery" | "/contact" | "/order";
+  to:
+    "/" | "/stays" | "/dining" | "/experiences" | "/packages" | "/gallery" | "/contact" | "/order";
   hash?: string;
 };
 
 const navigation: NavItem[] = [
   { label: "Home", to: "/" },
   { label: "Rooms", to: "/stays" },
-  { label: "Dining", to: "/experiences", hash: "dining" },
+  { label: "Dining", to: "/dining" },
   { label: "Activities", to: "/experiences" },
+  { label: "Packages", to: "/packages" },
   { label: "Order", to: "/order" },
   { label: "Gallery", to: "/gallery" },
   { label: "Contact", to: "/contact" },
@@ -331,11 +333,7 @@ export function ResortFooter() {
             <Link to="/stays" className="transition-colors hover:text-resort-gold">
               Rooms
             </Link>
-            <Link
-              to="/experiences"
-              hash="dining"
-              className="transition-colors hover:text-resort-gold"
-            >
+            <Link to="/dining" className="transition-colors hover:text-resort-gold">
               Dining
             </Link>
             <Link to="/experiences" className="transition-colors hover:text-resort-gold">
@@ -344,8 +342,14 @@ export function ResortFooter() {
             <Link to="/order" className="transition-colors hover:text-resort-gold">
               Order food and services
             </Link>
+            <Link to="/packages" className="transition-colors hover:text-resort-gold">
+              Packages
+            </Link>
             <Link to="/gallery" className="transition-colors hover:text-resort-gold">
               Gallery
+            </Link>
+            <Link to="/reviews" className="transition-colors hover:text-resort-gold">
+              Guest reviews
             </Link>
           </div>
         </div>
@@ -361,6 +365,12 @@ export function ResortFooter() {
             </Link>
             <Link to="/account" className="transition-colors hover:text-resort-gold">
               Account
+            </Link>
+            <Link to="/faq" className="transition-colors hover:text-resort-gold">
+              FAQ
+            </Link>
+            <Link to="/policies" className="transition-colors hover:text-resort-gold">
+              Policies
             </Link>
           </div>
         </div>

@@ -257,3 +257,119 @@ export const faqs = [
     a: "Ships run from the Cox's Bazar side during the season. The resort can meet you at the Saint Martin's jetty.",
   },
 ];
+
+/** What every room booking includes (Packages page). */
+export const packageIncludes = [
+  "Breakfast every morning for everyone in the room",
+  "Free Wi-Fi in the lobby, restaurant and common areas",
+  "The pool, the beach games and the games lounge",
+  "Generator backup for lights and fans",
+];
+
+/** The full FAQ, by topic (FAQ page). The first questions are the same ones the home page shows. */
+export const faqGroups = [
+  {
+    id: "booking",
+    title: "Booking",
+    items: [
+      {
+        q: "Do I need an account to book?",
+        a: "No. Choose your dates and rooms on the booking page and leave your name and mobile number. Sign in only if you want to see your stays later under My stays.",
+      },
+      {
+        q: "When is my booking confirmed?",
+        a: "A booking request is not confirmed until the resort contacts you. The resort calls or messages you on the number you gave.",
+      },
+      faqs[2]!,
+      faqs[3]!,
+      {
+        q: "Can I book several rooms together?",
+        a: "Yes. Add more than one room on the booking page; they go on one booking under your name.",
+      },
+      {
+        q: "Do you have packages?",
+        a: "Yes, for couples, families and groups. See the Packages page and ask for a package in the note when you book.",
+      },
+    ],
+  },
+  {
+    id: "stay",
+    title: "Your stay",
+    items: [
+      faqs[0]!,
+      faqs[4]!,
+      {
+        q: "Is there Wi-Fi and electricity?",
+        a: "Wi-Fi works in the lobby, restaurant and common areas. A generator keeps the lights and fans on when the island power goes.",
+      },
+      {
+        q: "Where can I see my booking?",
+        a: "Sign in with the mobile number or email you booked with and open My stays.",
+      },
+    ],
+  },
+  {
+    id: "food",
+    title: "Food and activities",
+    items: [
+      faqs[1]!,
+      {
+        q: "Can I order food to my room?",
+        a: "Yes. Open the Order page on your phone during your stay, or ask at the front desk. Food comes to your room or the restaurant and goes on your bill.",
+      },
+      {
+        q: "What can we do at the resort?",
+        a: "Speedboat trips to Chhera Dwip, beach games, music nights, a beach BBQ and bonfire, and a games lounge with carrom, table tennis and chess.",
+      },
+    ],
+  },
+  {
+    id: "travel",
+    title: "Getting here",
+    items: [
+      faqs[5]!,
+      {
+        q: "When can I visit?",
+        a: "Ships run only in the tourist season, roughly November to February. Check the current rules and dates before you plan.",
+      },
+      {
+        q: "Will someone meet us at the jetty?",
+        a: "Yes, the resort can meet you at the Saint Martin's jetty and bring you to the resort. Tell the resort your ship when they confirm your booking.",
+      },
+    ],
+  },
+];
+
+/** Policies page. Keep these in line with how the resort actually works. */
+export const policySections = [
+  {
+    id: "booking",
+    title: "Booking and cancellation",
+    points: [
+      "A booking made on the website is a request. It is confirmed only when the resort contacts you and confirms it.",
+      "The resort tells you the price, any advance payment and the cancellation terms for your dates when it confirms your booking.",
+      "If your plans change, tell the resort as early as you can by phone or message.",
+      "Ships to the island can be cancelled because of weather. If that happens, contact the resort to move your dates.",
+    ],
+  },
+  {
+    id: "stay",
+    title: "Check-in and house rules",
+    points: [
+      "Check-in is from 2:00 PM and check-out is by 12:00 noon. Ask the resort for an early arrival or a late departure.",
+      "Please bring a photo ID for every adult guest when you check in.",
+      "Breakfast is included. Other meals, drinks and services are added to your bill and paid at check-out.",
+      "Saint Martin's is a protected coral island. Please do not take coral, shells or rocks, and keep the beach clean.",
+    ],
+  },
+  {
+    id: "privacy",
+    title: "Your information",
+    points: [
+      "When you book or order, we keep your name, mobile number, email (if you give one), your dates, rooms, orders and payments.",
+      "We use this only to run your stay: to confirm your booking, prepare your room, serve your orders and keep your bill.",
+      "If you write a review, your name, the place you write and your review are shown on the website after the resort approves it.",
+      "We do not sell your information. Ask the resort if you want to see or remove what we keep about you.",
+    ],
+  },
+];

@@ -18,7 +18,7 @@ import {
 import { RoomCategories } from "@/components/room-categories";
 import { allGalleryPhotos, galleryCategories, heroSlides } from "@/lib/resort-content";
 
-function PageHero({
+export function PageHero({
   title,
   copy,
   crumb,

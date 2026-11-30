@@ -15,11 +15,16 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BookingRouteImport } from './routes/booking'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DiningRouteImport } from './routes/dining'
 import { Route as ExperiencesRouteImport } from './routes/experiences'
+import { Route as FaqRouteImport } from './routes/faq'
 import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as MyStaysRouteImport } from './routes/my-stays'
 import { Route as OrderRouteImport } from './routes/order'
+import { Route as PackagesRouteImport } from './routes/packages'
+import { Route as PoliciesRouteImport } from './routes/policies'
 import { Route as PosRouteImport } from './routes/pos'
+import { Route as ReviewsRouteImport } from './routes/reviews'
 import { Route as StaysRouteImport } from './routes/stays'
 import { Route as PosIndexRouteImport } from './routes/pos.index'
 import { Route as PosBookingsRouteImport } from './routes/pos.bookings'
@@ -71,9 +76,19 @@ const ContactRoute = ContactRouteImport.update({
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DiningRoute = DiningRouteImport.update({
+  id: '/dining',
+  path: '/dining',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ExperiencesRoute = ExperiencesRouteImport.update({
   id: '/experiences',
   path: '/experiences',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GalleryRoute = GalleryRouteImport.update({
@@ -91,9 +106,24 @@ const OrderRoute = OrderRouteImport.update({
   path: '/order',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PackagesRoute = PackagesRouteImport.update({
+  id: '/packages',
+  path: '/packages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PoliciesRoute = PoliciesRouteImport.update({
+  id: '/policies',
+  path: '/policies',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PosRoute = PosRouteImport.update({
   id: '/pos',
   path: '/pos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReviewsRoute = ReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StaysRoute = StaysRouteImport.update({
@@ -204,11 +234,16 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/booking': typeof BookingRoute
   '/contact': typeof ContactRoute
+  '/dining': typeof DiningRoute
   '/experiences': typeof ExperiencesRoute
+  '/faq': typeof FaqRoute
   '/gallery': typeof GalleryRoute
   '/my-stays': typeof MyStaysRoute
   '/order': typeof OrderRoute
+  '/packages': typeof PackagesRoute
+  '/policies': typeof PoliciesRoute
   '/pos': typeof PosRouteWithChildren
+  '/reviews': typeof ReviewsRoute
   '/stays': typeof StaysRoute
   '/pos/bookings': typeof PosBookingsRoute
   '/pos/cash': typeof PosCashRoute
@@ -237,10 +272,15 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/booking': typeof BookingRoute
   '/contact': typeof ContactRoute
+  '/dining': typeof DiningRoute
   '/experiences': typeof ExperiencesRoute
+  '/faq': typeof FaqRoute
   '/gallery': typeof GalleryRoute
   '/my-stays': typeof MyStaysRoute
   '/order': typeof OrderRoute
+  '/packages': typeof PackagesRoute
+  '/policies': typeof PoliciesRoute
+  '/reviews': typeof ReviewsRoute
   '/stays': typeof StaysRoute
   '/pos/bookings': typeof PosBookingsRoute
   '/pos/cash': typeof PosCashRoute
@@ -270,11 +310,16 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/booking': typeof BookingRoute
   '/contact': typeof ContactRoute
+  '/dining': typeof DiningRoute
   '/experiences': typeof ExperiencesRoute
+  '/faq': typeof FaqRoute
   '/gallery': typeof GalleryRoute
   '/my-stays': typeof MyStaysRoute
   '/order': typeof OrderRoute
+  '/packages': typeof PackagesRoute
+  '/policies': typeof PoliciesRoute
   '/pos': typeof PosRouteWithChildren
+  '/reviews': typeof ReviewsRoute
   '/stays': typeof StaysRoute
   '/pos/bookings': typeof PosBookingsRoute
   '/pos/cash': typeof PosCashRoute
@@ -305,11 +350,16 @@ export interface FileRouteTypes {
     | '/auth'
     | '/booking'
     | '/contact'
+    | '/dining'
     | '/experiences'
+    | '/faq'
     | '/gallery'
     | '/my-stays'
     | '/order'
+    | '/packages'
+    | '/policies'
     | '/pos'
+    | '/reviews'
     | '/stays'
     | '/pos/bookings'
     | '/pos/cash'
@@ -338,10 +388,15 @@ export interface FileRouteTypes {
     | '/auth'
     | '/booking'
     | '/contact'
+    | '/dining'
     | '/experiences'
+    | '/faq'
     | '/gallery'
     | '/my-stays'
     | '/order'
+    | '/packages'
+    | '/policies'
+    | '/reviews'
     | '/stays'
     | '/pos/bookings'
     | '/pos/cash'
@@ -370,11 +425,16 @@ export interface FileRouteTypes {
     | '/auth'
     | '/booking'
     | '/contact'
+    | '/dining'
     | '/experiences'
+    | '/faq'
     | '/gallery'
     | '/my-stays'
     | '/order'
+    | '/packages'
+    | '/policies'
     | '/pos'
+    | '/reviews'
     | '/stays'
     | '/pos/bookings'
     | '/pos/cash'
@@ -404,11 +464,16 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   BookingRoute: typeof BookingRoute
   ContactRoute: typeof ContactRoute
+  DiningRoute: typeof DiningRoute
   ExperiencesRoute: typeof ExperiencesRoute
+  FaqRoute: typeof FaqRoute
   GalleryRoute: typeof GalleryRoute
   MyStaysRoute: typeof MyStaysRoute
   OrderRoute: typeof OrderRoute
+  PackagesRoute: typeof PackagesRoute
+  PoliciesRoute: typeof PoliciesRoute
   PosRoute: typeof PosRouteWithChildren
+  ReviewsRoute: typeof ReviewsRoute
   StaysRoute: typeof StaysRoute
   RoomsSlugRoute: typeof RoomsSlugRoute
 }
@@ -457,11 +522,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dining': {
+      id: '/dining'
+      path: '/dining'
+      fullPath: '/dining'
+      preLoaderRoute: typeof DiningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/experiences': {
       id: '/experiences'
       path: '/experiences'
       fullPath: '/experiences'
       preLoaderRoute: typeof ExperiencesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/gallery': {
@@ -485,11 +564,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrderRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/packages': {
+      id: '/packages'
+      path: '/packages'
+      fullPath: '/packages'
+      preLoaderRoute: typeof PackagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/policies': {
+      id: '/policies'
+      path: '/policies'
+      fullPath: '/policies'
+      preLoaderRoute: typeof PoliciesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pos': {
       id: '/pos'
       path: '/pos'
       fullPath: '/pos'
       preLoaderRoute: typeof PosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reviews': {
+      id: '/reviews'
+      path: '/reviews'
+      fullPath: '/reviews'
+      preLoaderRoute: typeof ReviewsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stays': {
@@ -686,11 +786,16 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   BookingRoute: BookingRoute,
   ContactRoute: ContactRoute,
+  DiningRoute: DiningRoute,
   ExperiencesRoute: ExperiencesRoute,
+  FaqRoute: FaqRoute,
   GalleryRoute: GalleryRoute,
   MyStaysRoute: MyStaysRoute,
   OrderRoute: OrderRoute,
+  PackagesRoute: PackagesRoute,
+  PoliciesRoute: PoliciesRoute,
   PosRoute: PosRouteWithChildren,
+  ReviewsRoute: ReviewsRoute,
   StaysRoute: StaysRoute,
   RoomsSlugRoute: RoomsSlugRoute,
 }

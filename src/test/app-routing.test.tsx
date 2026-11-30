@@ -25,6 +25,11 @@ describe("App routing", () => {
     "/account",
     "/my-stays",
     "/admin",
+    "/dining",
+    "/packages",
+    "/faq",
+    "/reviews",
+    "/policies",
   ])("matches the resort page at %s", (path) => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 
