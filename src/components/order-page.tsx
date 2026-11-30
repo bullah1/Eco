@@ -595,8 +595,8 @@ export function OrderPage() {
   );
 
   return (
-    <div className="bg-resort-cream pb-36 lg:pb-24">
-      <div className="border-b border-border bg-resort-white px-5 pb-6 pt-8 sm:px-8 sm:pt-10">
+    <div className={`bg-resort-cream lg:pb-24 ${count > 0 || placed ? "pb-36" : "pb-12"}`}>
+      <div className="border-b border-border bg-resort-white px-6 pb-6 pt-8 sm:px-8 sm:pt-10">
         <div className="mx-auto max-w-[1180px]">
           <p className="text-[13px] font-medium text-resort-ocean">Room service</p>
           <h1 className="mt-2 text-[32px] leading-tight text-primary sm:text-[44px]">
@@ -611,7 +611,7 @@ export function OrderPage() {
 
       <div className="sticky top-[57px] z-30 border-b border-border bg-resort-white/95 backdrop-blur lg:top-[65px]">
         <div
-          className="mx-auto flex max-w-[1180px] gap-2 overflow-x-auto px-5 py-3 [scrollbar-width:none] sm:px-8"
+          className="mx-auto flex max-w-[1180px] gap-2 overflow-x-auto scroll-px-6 px-6 py-3 [scrollbar-width:none] sm:px-8"
           role="tablist"
           aria-label="Menu categories"
         >
@@ -631,7 +631,7 @@ export function OrderPage() {
         </div>
       </div>
 
-      <div className="mx-auto mt-6 grid max-w-[1180px] gap-8 px-4 sm:px-8 lg:grid-cols-[1fr_380px]">
+      <div className="mx-auto mt-6 grid max-w-[1180px] gap-8 px-6 sm:px-8 lg:grid-cols-[1fr_380px]">
         <div className="min-w-0">
           {menu.isLoading && (
             <div className="grid gap-3" role="status" aria-label="Loading menu">
@@ -748,7 +748,7 @@ export function OrderPage() {
         </SheetContent>
       </Sheet>
 
-      <p className="mx-auto mt-10 max-w-[1180px] px-5 text-xs text-muted-foreground sm:px-8">
+      <p className="mx-auto mt-8 max-w-[1180px] px-6 text-xs text-muted-foreground sm:px-8">
         Not staying yet?{" "}
         <Link
           to="/booking"

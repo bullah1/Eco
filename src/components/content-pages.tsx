@@ -124,12 +124,12 @@ export function GalleryPage() {
         image={heroSlides[0]!.image}
         alt={heroSlides[0]!.alt}
       />
-      <section className="bg-resort-white px-4 py-10 sm:px-8 sm:py-20 lg:py-24">
+      <section className="bg-resort-white px-6 py-12 sm:px-8 sm:py-20 lg:py-24">
         <div className="mx-auto max-w-[1180px]">
           <div
             role="tablist"
             aria-label="Photo categories"
-            className="flex flex-wrap justify-center gap-2"
+            className="-mx-6 flex gap-2 overflow-x-auto scroll-px-6 px-6 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0 sm:pb-0"
           >
             {tabs.map((tab, i) => {
               const value = i === 0 ? null : i - 1;
@@ -140,7 +140,7 @@ export function GalleryPage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setFilter(value)}
-                  className={`h-10 border px-5 text-[13px] transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:border-resort-gold"}`}
+                  className={`h-10 shrink-0 border px-5 text-[13px] transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:border-resort-gold"}`}
                 >
                   {tab.name}{" "}
                   <span className={active ? "text-primary-foreground/60" : "text-muted-foreground"}>

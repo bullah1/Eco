@@ -139,7 +139,7 @@ export function ResortHeader() {
         data-scrolled={scrolled ? "true" : "false"}
       >
         <div
-          className={`mx-auto flex max-w-[1240px] items-center justify-between px-5 transition-[padding] duration-300 sm:px-8 ${scrolled ? "py-2" : "py-4"}`}
+          className={`mx-auto flex max-w-[1240px] items-center justify-between px-6 transition-[padding] duration-300 sm:px-8 ${scrolled ? "py-2" : "py-4"}`}
         >
           <Link
             to="/"

@@ -172,7 +172,7 @@ export function AuthScreen() {
         </div>
       </section>
 
-      <section className="flex items-center justify-center px-5 py-12 sm:px-10 lg:px-14">
+      <section className="flex items-center justify-center px-6 py-12 sm:px-10 lg:px-14">
         <div className="w-full max-w-[430px]">
           <Button variant="ghost" size="sm" asChild className="mb-10 -ml-3">
             <Link to="/">

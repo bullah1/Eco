@@ -28,7 +28,7 @@ export function GuestStaysPage() {
   });
   return (
     <div className="min-h-[70svh] bg-resort-cream pb-24">
-      <div className="border-b border-border bg-resort-white px-5 py-7 sm:px-8 sm:py-10 lg:py-12">
+      <div className="border-b border-border bg-resort-white px-6 py-7 sm:px-8 sm:py-10 lg:py-12">
         <div className="mx-auto max-w-[1000px]">
           <p className="text-[13px] font-medium text-resort-ocean">Your account</p>
           <h1 className="mt-2 text-[34px] leading-tight text-primary sm:text-[44px]">My stays</h1>
@@ -37,7 +37,7 @@ export function GuestStaysPage() {
           </p>
         </div>
       </div>
-      <div className="mx-auto mt-10 max-w-[1000px] px-5 sm:px-8">
+      <div className="mx-auto mt-10 max-w-[1000px] px-6 sm:px-8">
         {isLoading && (
           <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoaderCircle className="animate-spin" size={16} /> Loading your stays

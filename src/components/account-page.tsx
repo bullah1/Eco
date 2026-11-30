@@ -52,7 +52,7 @@ export function AccountPage() {
   }
 
   return (
-    <div className="min-h-[calc(100svh-68px)] bg-resort-cream px-5 py-12 sm:px-8 lg:py-16">
+    <div className="min-h-[calc(100svh-68px)] bg-resort-cream px-6 py-12 sm:px-8 lg:py-16">
       <div className="mx-auto max-w-5xl">
         <Eyebrow>Your guest account</Eyebrow>
         <h1 className="mt-3 text-4xl text-primary sm:text-5xl">Guest details</h1>

@@ -458,7 +458,7 @@ export function TravelPage() {
                 <button
                   type="button"
                   onClick={() => setShowNote(true)}
-                  className="mt-5 text-[13px] text-primary underline decoration-resort-gold underline-offset-[6px]"
+                  className="mt-3 inline-flex min-h-11 items-center text-[13px] text-primary underline decoration-resort-gold underline-offset-[6px]"
                 >
                   + Add a note
                 </button>

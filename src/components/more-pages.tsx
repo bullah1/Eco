@@ -286,7 +286,7 @@ export function FaqPage() {
 function ContactLine() {
   const c = useSiteContent().contact;
   return (
-    <div className="flex flex-wrap items-center gap-4 border-t border-border pt-8">
+    <div className="flex flex-wrap items-center justify-between gap-4 bg-resort-cream p-6 sm:p-8">
       <p className="text-[15px] text-primary">Still have a question?</p>
       {c.phone ? (
         <Button asChild className={goldButton}>
@@ -368,7 +368,7 @@ export function PoliciesPage() {
               Questions about these policies?{" "}
               <Link
                 to="/contact"
-                className="text-primary underline decoration-resort-gold underline-offset-4"
+                className="inline-flex min-h-11 items-center text-primary underline decoration-resort-gold underline-offset-4"
               >
                 Contact the resort
               </Link>
