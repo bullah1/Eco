@@ -56,7 +56,8 @@ BEGIN
   END IF;
   IF p_quantity = 0 THEN RETURN; END IF;
   SELECT * INTO s FROM public.stock_items WHERE id = p_item;
-  IF NOT FOUND OR NOT s.for_sale OR NOT s.is_active OR s.sell_price_cents <= 0 THEN
+  IF NOT FOUND OR NOT s.for_sale OR NOT s.is_active OR s.sell_price_cents <= 0
+     OR COALESCE(to_jsonb(s)->>'kind', 'shop') <> 'shop' THEN
     RAISE EXCEPTION 'This item is not for sale' USING ERRCODE = 'P0001';
   END IF;
   IF p_quantity > s.quantity THEN

@@ -256,10 +256,12 @@ export type Database = {
       stock_items: {
         Row: {
           avg_cost_cents: number
+          buy_price_cents: number
           created_at: string
           for_sale: boolean
           id: string
           is_active: boolean
+          kind: string
           min_quantity: number
           name: string
           quantity: number
@@ -269,10 +271,12 @@ export type Database = {
         }
         Insert: {
           avg_cost_cents?: number
+          buy_price_cents?: number
           created_at?: string
           for_sale?: boolean
           id?: string
           is_active?: boolean
+          kind?: string
           min_quantity?: number
           name: string
           quantity?: number
@@ -282,10 +286,12 @@ export type Database = {
         }
         Update: {
           avg_cost_cents?: number
+          buy_price_cents?: number
           created_at?: string
           for_sale?: boolean
           id?: string
           is_active?: boolean
+          kind?: string
           min_quantity?: number
           name?: string
           quantity?: number
@@ -1483,6 +1489,19 @@ export type Database = {
       pos_ticket_charge_room: { Args: { p_account: string; p_ticket: string }; Returns: number }
       pos_ticket_pay: { Args: { p_method: string; p_reference: string; p_ticket: string }; Returns: number }
       pos_ticket_set_item: { Args: { p_menu_item: string; p_quantity: number; p_ticket: string }; Returns: undefined }
+      pos_save_product: {
+        Args: {
+          p_active: boolean
+          p_buy_cents: number
+          p_id: string | null
+          p_kind: string
+          p_min_quantity: number
+          p_name: string
+          p_sell_cents: number
+          p_unit: string
+        }
+        Returns: string
+      }
       pos_stock_purchase: {
         Args: {
           p_date: string

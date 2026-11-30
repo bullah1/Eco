@@ -233,11 +233,17 @@ function PurchaseDialog({
     () => items.filter((i) => i.is_active).sort((a, b) => a.name.localeCompare(b.name)),
     [items],
   );
-  const parsed = lines.map((l) => ({
-    ...l,
-    n: Number(l.qty),
-    cents: l.cost.trim() === "" ? null : parseTaka(l.cost),
-  }));
+  // Each line: quantity × purchase price per unit.
+  const parsed = lines.map((l) => {
+    const n = Number(l.qty);
+    const unitCents = l.cost.trim() === "" ? null : parseTaka(l.cost);
+    return {
+      ...l,
+      n,
+      unitCents,
+      cents: unitCents !== null && Number.isFinite(n) && n > 0 ? Math.round(n * unitCents) : null,
+    };
+  });
   const filled = parsed.filter((l) => l.item || l.qty || l.cost);
   const total = filled.reduce((s, l) => s + (l.cents ?? 0), 0);
   const m = paymentMethods.find((p) => p.id === method)!;
@@ -268,7 +274,7 @@ function PurchaseDialog({
     for (const l of filled) {
       if (!l.item) return setProblem("Choose the item on every line");
       if (!Number.isFinite(l.n) || l.n <= 0) return setProblem("Enter the quantity on every line");
-      if (l.cents === null) return setProblem("Enter the price on every line");
+      if (l.unitCents === null) return setProblem("Enter the purchase price on every line");
     }
     if (new Set(filled.map((l) => l.item)).size !== filled.length)
       return setProblem("An item is on the list twice. Put it on one line");
@@ -338,16 +344,13 @@ function PurchaseDialog({
           <div className="hidden grid-cols-[minmax(0,1fr)_96px_120px_80px_36px] gap-2 px-1 text-xs text-pos-muted sm:grid">
             <span>Item</span>
             <span>Quantity</span>
-            <span>Total price (৳)</span>
-            <span className="text-right">Per unit</span>
+            <span>Purchase price / unit (৳)</span>
+            <span className="text-right">Line total</span>
             <span />
           </div>
           {parsed.map((l, idx) => {
             const it = active.find((i) => i.id === l.item);
-            const unit =
-              l.cents !== null && Number.isFinite(l.n) && l.n > 0
-                ? taka(Math.round(l.cents / l.n))
-                : "–";
+            const unit = l.cents !== null ? taka(l.cents) : "–";
             return (
               <div
                 key={l.key}
@@ -357,13 +360,33 @@ function PurchaseDialog({
                   aria-label={`Item on line ${idx + 1}`}
                   className="col-span-2 h-11 rounded-md border border-pos-line bg-white px-2 text-base sm:col-span-1 sm:text-sm"
                   value={l.item}
-                  onChange={(e) => update(l.key, { item: e.target.value })}
+                  onChange={(e) => {
+                    const pick = active.find((i) => i.id === e.target.value);
+                    update(l.key, {
+                      item: e.target.value,
+                      // Start from the last purchase price; it can be changed.
+                      ...(pick && pick.buy_price_cents > 0 && !l.cost
+                        ? { cost: String(pick.buy_price_cents / 100) }
+                        : {}),
+                    });
+                  }}
                 >
                   <option value="">Choose item…</option>
-                  {active.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.name} ({i.unit})
-                    </option>
+                  {(
+                    [
+                      ["shop", "Shop products"],
+                      ["kitchen", "Kitchen items"],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <optgroup key={k} label={label}>
+                      {active
+                        .filter((i) => i.kind === k)
+                        .map((i) => (
+                          <option key={i.id} value={i.id}>
+                            {i.name} ({i.unit})
+                          </option>
+                        ))}
+                    </optgroup>
                   ))}
                 </select>
                 <Input
@@ -375,16 +398,16 @@ function PurchaseDialog({
                   onChange={(e) => update(l.key, { qty: e.target.value })}
                 />
                 <Input
-                  aria-label={`Total price on line ${idx + 1}`}
+                  aria-label={`Purchase price per unit on line ${idx + 1}`}
                   inputMode="decimal"
-                  placeholder="৳"
+                  placeholder={it ? `৳ / ${it.unit}` : "৳ / unit"}
                   className="h-11 text-base tabular-nums sm:text-sm"
                   value={l.cost}
                   onChange={(e) => update(l.key, { cost: e.target.value })}
                 />
                 <span className="self-center text-left text-xs text-pos-muted tabular-nums sm:text-right sm:text-sm">
+                  <span className="sm:hidden">Total </span>
                   {unit}
-                  <span className="sm:hidden"> / {it?.unit ?? "unit"}</span>
                 </span>
                 <button
                   type="button"
@@ -420,7 +443,7 @@ function PurchaseDialog({
             </p>
           </div>
           <p className="text-xs text-pos-muted">
-            Item not in the list? Close this and add it with “New item” first.
+            Not in the list? Close this and add it under Shop products or Kitchen items first.
           </p>
         </div>
 
@@ -574,6 +597,10 @@ export function StockReportTab({ items }: { items: StockItem[] }) {
   const report = useMemo(() => stockReport(moves.data?.rows ?? []), [moves.data]);
   const byId = new Map(items.map((i) => [i.id, i]));
   const worth = items.reduce((s, i) => s + itemValue(i), 0);
+  const boughtBy = (k: StockItem["kind"]) =>
+    report.rows
+      .filter((r) => byId.get(r.item_id)?.kind === k)
+      .reduce((s, r) => s + r.boughtCents, 0);
   const sold = report.rows.filter((r) => r.sold > 0).sort((a, b) => b.salesCents - a.salesCents);
   const used = report.rows.filter((r) => r.used > 0).sort((a, b) => b.usedCents - a.usedCents);
   const stockList = items
@@ -595,7 +622,11 @@ export function StockReportTab({ items }: { items: StockItem[] }) {
       />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Stock worth now" value={taka(worth)} sub="at average cost" />
-        <Stat label="Bought" value={taka(report.totals.boughtCents)} sub="in this period" />
+        <Stat
+          label="Bought"
+          value={taka(report.totals.boughtCents)}
+          sub={`Shop ${taka(boughtBy("shop"))} · Kitchen ${taka(boughtBy("kitchen"))}`}
+        />
         <Stat label="Shop sales" value={taka(report.totals.salesCents)} sub="paid or on a bill" />
         <Stat
           label="Shop profit"
@@ -671,6 +702,11 @@ export function StockReportTab({ items }: { items: StockItem[] }) {
       </div>
 
       <Panel title="Stock on hand">
+        <p className="-mt-1 mb-2 text-xs text-pos-muted">
+          Shop {taka(items.filter((i) => i.kind === "shop").reduce((s, i) => s + itemValue(i), 0))}{" "}
+          · Kitchen{" "}
+          {taka(items.filter((i) => i.kind === "kitchen").reduce((s, i) => s + itemValue(i), 0))}
+        </p>
         {stockList.length === 0 ? (
           <p className="py-4 text-sm text-pos-muted">No items yet.</p>
         ) : (
@@ -679,18 +715,23 @@ export function StockReportTab({ items }: { items: StockItem[] }) {
               <tr>
                 <th className="py-1 font-normal">Item</th>
                 <th className="py-1 text-right font-normal">In stock</th>
-                <th className="py-1 text-right font-normal">Avg. cost</th>
+                <th className="hidden py-1 text-right font-normal sm:table-cell">Avg. cost</th>
                 <th className="py-1 text-right font-normal">Worth</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-pos-line">
               {stockList.map(({ i, value }) => (
                 <tr key={i.id}>
-                  <td className="py-1.5">{i.name}</td>
+                  <td className="py-1.5">
+                    {i.name}{" "}
+                    <span className="text-xs text-pos-muted">
+                      {i.kind === "shop" ? "shop" : "kitchen"}
+                    </span>
+                  </td>
                   <td className="py-1.5 text-right tabular-nums">
                     {qty(i.quantity)} {i.unit}
                   </td>
-                  <td className="py-1.5 text-right tabular-nums">
+                  <td className="hidden py-1.5 text-right tabular-nums sm:table-cell">
                     {i.avg_cost_cents > 0 ? taka(Math.round(i.avg_cost_cents)) : "–"}
                   </td>
                   <td className="py-1.5 text-right tabular-nums">{taka(value)}</td>

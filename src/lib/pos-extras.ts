@@ -109,6 +109,10 @@ export type StockItem = {
   sell_price_cents: number;
   /** Average cost of one unit, from purchases. */
   avg_cost_cents: number;
+  /** shop: bought and sold from the POS. kitchen: raw material for cooking. */
+  kind: "shop" | "kitchen";
+  /** Latest purchase price of one unit. */
+  buy_price_cents: number;
   updated_at: string;
 };
 export type StockMove = {
@@ -148,11 +152,13 @@ export function useStock(enabled = true) {
           throw r.error;
         }
       }
-      const toItem = (i: StockItem) => ({
+      const toItem = (i: StockItem): StockItem => ({
         ...i,
         quantity: Number(i.quantity),
         min_quantity: Number(i.min_quantity),
         avg_cost_cents: Number(i.avg_cost_cents ?? 0),
+        kind: i.kind === "shop" ? ("shop" as const) : ("kitchen" as const),
+        buy_price_cents: Number(i.buy_price_cents ?? 0),
       });
       return {
         notSetUp: false,
