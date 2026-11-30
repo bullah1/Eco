@@ -1,13 +1,13 @@
-// Tickets page: one short form. Pick what you need, the date and how many people,
-// leave your mobile number. The resort calls back with the price. No payment now.
-// Written for guests who are not used to booking online: few choices on screen,
-// plain words in English and Bangla, and a clear "what happens next".
+// Tickets page. One planner card in the style of a travel booking site: pick the tickets,
+// set the date and people, leave a mobile number. "Your journey" on the side draws the trip
+// from Dhaka to the resort as it is built. The resort calls back with the price; no payment now.
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   Anchor,
+  ArrowRight,
   Bus,
   Check,
   ChevronDown,
@@ -20,21 +20,16 @@ import {
   Sailboat,
   Search,
   Ship,
-  ShieldCheck,
   Waves,
   type LucideIcon,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { resortContact, travelGuide } from "@/lib/resort-content";
 import { kindLabel, ticketKinds, type TicketKind } from "@/lib/tickets";
 import { formatMoney } from "@/lib/room-booking";
-
-const goldButton =
-  "rounded-none bg-resort-gold font-medium text-resort-wood transition-colors hover:bg-primary hover:text-primary-foreground";
 
 const icons: Record<TicketKind, LucideIcon> = {
   bus: Bus,
@@ -45,44 +40,31 @@ const icons: Record<TicketKind, LucideIcon> = {
   jetty: Anchor,
 };
 
-const bn: Record<TicketKind, string> = {
-  bus: "বাস",
-  air: "বিমান",
-  ship: "জাহাজ",
-  speedboat: "স্পিডবোট",
-  boat: "ট্রলার",
-  jetty: "জেটি পিক-আপ",
-};
+/** The order the legs happen in, mainland to island. */
+const journeyOrder: TicketKind[] = ["bus", "air", "ship", "jetty", "speedboat", "boat"];
 
-const quick: { name: string; bn: string; kinds: TicketKind[] }[] = [
-  { name: "Full journey", bn: "ঢাকা থেকে রিসোর্ট", kinds: ["bus", "ship", "jetty"] },
-  { name: "Ship + pick-up", bn: "জাহাজ ও জেটি", kinds: ["ship", "jetty"] },
-  { name: "Chhera Dwip trip", bn: "ছেঁড়াদ্বীপ", kinds: ["speedboat"] },
+const quick: { name: string; note: string; kinds: TicketKind[] }[] = [
+  {
+    name: "Dhaka to the resort",
+    note: "Bus, ship and jetty pick-up",
+    kinds: ["bus", "ship", "jetty"],
+  },
+  { name: "Ship and pick-up", note: "From Cox's Bazar", kinds: ["ship", "jetty"] },
+  { name: "Chhera Dwip", note: "Speedboat day trip", kinds: ["speedboat"] },
 ];
 
 type Leg = { from: string; to: string; date: string; ret: string; pax: number; cls: string };
 
 const todayIso = () => new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
+const niceDate = (d: string) =>
+  new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
 
-const statusText: Record<string, { en: string; bn: string; tone: string }> = {
-  new: {
-    en: "Received. We will call you.",
-    bn: "পেয়েছি, আমরা ফোন করব",
-    tone: "bg-amber-50 text-amber-900",
-  },
-  quoted: {
-    en: "Price given. Waiting for your yes.",
-    bn: "দাম জানানো হয়েছে",
-    tone: "bg-sky-50 text-sky-900",
-  },
-  billed: {
-    en: "Confirmed. Pay to get the ticket.",
-    bn: "কনফার্ম, পেমেন্ট করুন",
-    tone: "bg-resort-ocean-soft text-resort-ocean",
-  },
-  issued: { en: "Ticket ready", bn: "টিকেট তৈরি", tone: "bg-emerald-50 text-emerald-900" },
-  cancelled: { en: "Cancelled", bn: "বাতিল", tone: "bg-red-50 text-red-800" },
-};
+const inputCls =
+  "h-12 w-full min-w-0 rounded-none border-0 border-b border-border bg-transparent px-0 text-base shadow-none focus-visible:border-primary focus-visible:ring-0";
 
 export function TravelPage() {
   const [picked, setPicked] = useState<TicketKind[]>([]);
@@ -92,6 +74,7 @@ export function TravelPage() {
   const [phone, setPhone] = useState("");
   const [ref, setRef] = useState("");
   const [note, setNote] = useState("");
+  const [showNote, setShowNote] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<string[] | null>(null);
 
@@ -118,6 +101,7 @@ export function TravelPage() {
       }
     );
   }
+  const ordered = journeyOrder.filter((k) => picked.includes(k));
 
   function toggle(k: TicketKind) {
     if (picked.includes(k)) {
@@ -143,7 +127,7 @@ export function TravelPage() {
   const send = useMutation({
     mutationFn: async () => {
       const { data, error: e } = await supabase.rpc("request_tickets", {
-        p_requests: picked.map((k) => {
+        p_requests: ordered.map((k) => {
           const l = legFor(k);
           return {
             kind: k,
@@ -177,14 +161,13 @@ export function TravelPage() {
   function submit(e: FormEvent) {
     e.preventDefault();
     setError("");
-    if (picked.length === 0) return setError("Choose what you need. / কোন টিকেট লাগবে বেছে নিন।");
-    for (const k of picked) {
+    if (picked.length === 0) return setError("Choose at least one ticket · কোন টিকেট লাগবে বাছুন");
+    for (const k of ordered)
       if (!legFor(k).date)
-        return setError(`Choose the date for the ${kindLabel(k).toLowerCase()}. / তারিখ দিন।`);
-    }
-    if (name.trim().length < 2) return setError("Please write your name. / আপনার নাম লিখুন।");
+        return setError(`Add the date for the ${kindLabel(k).toLowerCase()} · তারিখ দিন`);
+    if (name.trim().length < 2) return setError("Add your name · আপনার নাম লিখুন");
     if (phone.replace(/\D/g, "").length < 10)
-      return setError("Please write your mobile number. / মোবাইল নম্বর লিখুন।");
+      return setError("Add your mobile number · মোবাইল নম্বর লিখুন");
     send.mutate();
   }
 
@@ -203,517 +186,495 @@ export function TravelPage() {
 
   return (
     <div className="bg-resort-cream">
-      {/* Short header: what this is, in one line, plus the promise */}
+      {/* Hero */}
       <section className="relative isolate overflow-hidden bg-resort-wood">
         <img
           src={travelGuide[0]!.image.src}
           alt={travelGuide[0]!.image.alt}
-          className="absolute inset-0 -z-20 size-full object-cover opacity-45"
+          className="absolute inset-0 -z-20 size-full object-cover"
           fetchPriority="high"
         />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-resort-wood via-resort-wood/70 to-resort-wood/40" />
-        <div className="mx-auto max-w-[1080px] px-6 pb-10 pt-12 text-resort-cream sm:px-8 sm:pb-14 sm:pt-16">
-          <p className="text-[13px] text-resort-gold">Travel desk · টিকেট সাপোর্ট</p>
-          <h1 className="mt-3 text-[32px] font-medium leading-[1.12] sm:text-[46px]">
-            Tickets to Saint Martin's, done for you
+        <div
+          className="absolute inset-0 -z-10"
+          style={{
+            background:
+              "linear-gradient(90deg, color-mix(in oklab, var(--resort-wood) 92%, transparent) 0%, color-mix(in oklab, var(--resort-wood) 70%, transparent) 55%, color-mix(in oklab, var(--resort-wood) 35%, transparent) 100%)",
+          }}
+        />
+        <div className="mx-auto max-w-[1180px] px-6 pb-36 pt-14 text-resort-cream sm:px-8 sm:pb-40 sm:pt-20">
+          <p className="text-[12px] uppercase tracking-[0.22em] text-resort-gold">Travel desk</p>
+          <h1 className="mt-4 max-w-2xl text-[36px] font-medium leading-[1.08] sm:text-[56px]">
+            The journey to the island, arranged for you
           </h1>
-          <p className="mt-3 max-w-xl text-[15px] leading-7 text-resort-cream/85">
-            টিকেট নিয়ে চিন্তা নেই। কী লাগবে জানান, আমরা দেখে ফোন করে দাম জানাব।
+          <p className="mt-5 max-w-lg text-[15px] leading-7 text-resort-cream/80">
+            Bus, flight, ship and boat. Tell us your dates, we find the seats and call you with the
+            price.
           </p>
-          <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-resort-cream/90">
-            {[
-              "No payment now · এখন টাকা লাগবে না",
-              "We call you first · আগে ফোন করব",
-              "Bus, flight, ship, boat",
-            ].map((t) => (
-              <li key={t} className="flex items-center gap-2">
-                <Check size={15} className="text-resort-gold" /> {t}
-              </li>
-            ))}
-          </ul>
+          <p className="mt-2 text-[14px] text-resort-cream/65">যাত্রার টিকেট আমরা করে দিই</p>
         </div>
       </section>
 
+      {/* Planner */}
       <form
         onSubmit={submit}
         noValidate
-        className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-6 px-4 py-8 sm:px-8 sm:py-12 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8"
+        className="relative z-10 mx-auto -mt-24 max-w-[1180px] px-4 sm:-mt-28 sm:px-8"
       >
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
-          {/* Step 1 */}
-          <Step n={1} title="What do you need?" bn="কোন টিকেট লাগবে?">
-            <div className="flex flex-wrap gap-2">
-              {quick.map((q) => {
-                const on =
-                  q.kinds.length === picked.length && q.kinds.every((k) => picked.includes(k));
-                return (
-                  <button
-                    key={q.name}
-                    type="button"
-                    onClick={() => choose(q.kinds)}
-                    aria-pressed={on}
-                    className={`rounded-full border px-4 py-2 text-left text-[13px] leading-tight transition-colors ${
-                      on
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-resort-cream hover:border-primary"
-                    }`}
-                  >
-                    <span className="block font-medium">{q.name}</span>
-                    <span className={on ? "text-primary-foreground/75" : "text-muted-foreground"}>
-                      {q.bn}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-4 text-xs text-muted-foreground">
-              Or choose one by one · অথবা আলাদা করে বাছুন
-            </p>
-            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6 [&>*]:min-w-0">
-              {ticketKinds.map((t) => {
-                const Icon = icons[t.key];
-                const on = picked.includes(t.key);
-                return (
-                  <button
-                    key={t.key}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => toggle(t.key)}
-                    className={`relative flex min-w-0 flex-col items-center gap-1.5 break-words border px-1 py-3 text-center transition-colors ${
-                      on
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-white hover:border-primary"
-                    }`}
-                  >
-                    <Icon
-                      size={24}
-                      strokeWidth={1.5}
-                      className={on ? "text-resort-gold" : "text-resort-gold-deep"}
-                    />
-                    <span className="text-[13px] font-medium leading-tight">{t.label}</span>
-                    <span
-                      className={`text-[11px] ${on ? "text-primary-foreground/75" : "text-muted-foreground"}`}
-                    >
-                      {bn[t.key]}
-                    </span>
-                    {on && (
-                      <span className="absolute right-1.5 top-1.5 grid size-4 place-items-center rounded-full bg-resort-gold text-resort-wood">
-                        <Check size={11} />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </Step>
-
-          {/* Step 2 */}
-          <Step
-            n={2}
-            title="When, and how many people?"
-            bn="কবে যাবেন, কয়জন?"
-            muted={picked.length === 0}
-          >
-            {picked.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Choose a ticket above first. · আগে টিকেট বাছুন।
-              </p>
-            ) : (
-              <ul className="grid grid-cols-[minmax(0,1fr)] gap-3">
-                {picked.map((k) => {
-                  const t = ticketKinds.find((x) => x.key === k)!;
-                  const l = legFor(k);
-                  const Icon = icons[k];
-                  const open = more === k;
+        <div className="grid bg-resort-white shadow-[0_24px_60px_-28px_color-mix(in_oklab,var(--resort-wood)_45%,transparent)] lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0 p-5 sm:p-10">
+            {/* 1. What */}
+            <Block n="01" title="Choose your tickets" sub="কোন টিকেট লাগবে">
+              <div className="flex flex-wrap gap-x-6 gap-y-3">
+                {quick.map((q) => {
+                  const on =
+                    q.kinds.length === picked.length && q.kinds.every((k) => picked.includes(k));
                   return (
-                    <li key={k} className="border border-border bg-resort-cream/50 p-3 sm:p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="flex min-w-0 items-center gap-2">
-                          <Icon
-                            size={18}
-                            strokeWidth={1.6}
-                            className="shrink-0 text-resort-gold-deep"
-                          />
-                          <span className="truncate text-[15px] font-medium text-primary">
-                            {t.label}
-                            <span className="font-normal text-muted-foreground">
-                              {" "}
-                              · {l.from} → {l.to}
-                            </span>
-                          </span>
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => toggle(k)}
-                          className="shrink-0 text-xs text-muted-foreground underline underline-offset-4"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
-                        <div className="grid min-w-0 gap-1">
-                          <Label htmlFor={`${k}-date`} className="text-xs">
-                            Date · তারিখ
-                          </Label>
-                          <Input
-                            id={`${k}-date`}
-                            type="date"
-                            min={todayIso()}
-                            className="h-12 w-full min-w-0 rounded-none bg-white text-base"
-                            value={l.date}
-                            onChange={(e) => set(k, { date: e.target.value })}
-                          />
-                        </div>
-                        <div className="grid gap-1">
-                          <span className="text-xs font-medium">People · জন</span>
-                          <div className="flex h-12 items-center border border-input bg-white">
+                    <button
+                      key={q.name}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => choose(q.kinds)}
+                      className="group text-left"
+                    >
+                      <span
+                        className={`text-[14px] underline-offset-[6px] ${on ? "text-primary underline decoration-resort-gold decoration-2" : "text-primary/80 group-hover:underline group-hover:decoration-resort-gold"}`}
+                      >
+                        {q.name}
+                      </span>
+                      <span className="block text-[12px] text-muted-foreground">{q.note}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-6 grid grid-cols-3 gap-px border border-border bg-border sm:grid-cols-6 [&>*]:min-w-0">
+                {ticketKinds.map((t) => {
+                  const Icon = icons[t.key];
+                  const on = picked.includes(t.key);
+                  return (
+                    <button
+                      key={t.key}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggle(t.key)}
+                      className={`relative flex flex-col items-center gap-2 px-2 py-5 text-center transition-colors ${
+                        on
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-resort-white text-primary hover:bg-resort-cream"
+                      }`}
+                    >
+                      <Icon
+                        size={22}
+                        strokeWidth={1.4}
+                        className={on ? "text-resort-gold" : "text-resort-gold-deep"}
+                      />
+                      <span className="text-[13px] leading-tight">{t.label}</span>
+                      {on && (
+                        <Check size={13} className="absolute right-2 top-2 text-resort-gold" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </Block>
+
+            {/* 2. When */}
+            <Block n="02" title="Dates and travellers" sub="কবে, কয়জন">
+              {ordered.length === 0 ? (
+                <p className="py-2 text-sm text-muted-foreground">
+                  Your tickets appear here once you choose them.
+                </p>
+              ) : (
+                <ul className="divide-y divide-border border-y border-border">
+                  {ordered.map((k) => {
+                    const t = ticketKinds.find((x) => x.key === k)!;
+                    const l = legFor(k);
+                    const Icon = icons[k];
+                    const open = more === k;
+                    return (
+                      <li key={k} className="py-5">
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto]">
+                          <div className="col-span-2 min-w-0 md:col-span-1">
+                            <p className="flex items-center gap-2 text-[15px] text-primary">
+                              <Icon
+                                size={18}
+                                strokeWidth={1.5}
+                                className="shrink-0 text-resort-gold-deep"
+                              />
+                              {t.label}
+                              <button
+                                type="button"
+                                onClick={() => toggle(k)}
+                                aria-label={`Remove ${t.label}`}
+                                className="ml-auto text-[12px] text-muted-foreground hover:text-primary md:hidden"
+                              >
+                                Remove
+                              </button>
+                            </p>
                             <button
                               type="button"
-                              aria-label="One person less"
-                              onClick={() => set(k, { pax: Math.max(1, l.pax - 1) })}
-                              className="grid h-full w-10 place-items-center text-primary disabled:opacity-30"
-                              disabled={l.pax <= 1}
+                              aria-expanded={open}
+                              onClick={() => setMore(open ? null : k)}
+                              className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-[13px] text-muted-foreground hover:text-primary"
                             >
-                              <Minus size={16} />
+                              <span className="truncate">
+                                {l.from} → {l.to}
+                                {l.cls ? ` · ${l.cls}` : ""}
+                              </span>
+                              <ChevronDown
+                                size={13}
+                                className={`shrink-0 ${open ? "rotate-180" : ""}`}
+                              />
                             </button>
-                            <span className="w-8 text-center text-base tabular-nums">{l.pax}</span>
+                          </div>
+                          <label className="grid min-w-0 gap-1">
+                            <span className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                              Date
+                            </span>
+                            <Input
+                              type="date"
+                              min={todayIso()}
+                              className={inputCls}
+                              value={l.date}
+                              onChange={(e) => set(k, { date: e.target.value })}
+                            />
+                          </label>
+                          <div className="flex items-end justify-between gap-4">
+                            <div className="grid gap-1">
+                              <span className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                                People
+                              </span>
+                              <div className="flex h-12 items-center border-b border-border">
+                                <button
+                                  type="button"
+                                  aria-label="One person less"
+                                  disabled={l.pax <= 1}
+                                  onClick={() => set(k, { pax: Math.max(1, l.pax - 1) })}
+                                  className="grid size-9 place-items-center rounded-full border border-border text-primary disabled:opacity-30"
+                                >
+                                  <Minus size={14} />
+                                </button>
+                                <span className="w-10 text-center text-base tabular-nums text-primary">
+                                  {l.pax}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="One person more"
+                                  onClick={() => set(k, { pax: Math.min(60, l.pax + 1) })}
+                                  className="grid size-9 place-items-center rounded-full border border-border text-primary"
+                                >
+                                  <Plus size={14} />
+                                </button>
+                              </div>
+                            </div>
                             <button
                               type="button"
-                              aria-label="One person more"
-                              onClick={() => set(k, { pax: Math.min(60, l.pax + 1) })}
-                              className="grid h-full w-10 place-items-center text-primary"
+                              onClick={() => toggle(k)}
+                              className="hidden pb-3 text-[12px] text-muted-foreground hover:text-primary md:block"
                             >
-                              <Plus size={16} />
+                              Remove
                             </button>
                           </div>
                         </div>
-                      </div>
-                      <button
-                        type="button"
-                        aria-expanded={open}
-                        onClick={() => setMore(open ? null : k)}
-                        className="mt-3 inline-flex items-center gap-1 text-[13px] text-primary underline decoration-resort-gold underline-offset-4"
-                      >
-                        {t.returns ? "Change route, return or class" : "Change route or class"}
-                        <ChevronDown size={14} className={open ? "rotate-180" : ""} />
-                      </button>
-                      {open && (
-                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                          <Field
-                            id={`${k}-from`}
-                            label="From · কোথা থেকে"
-                            value={l.from}
-                            onChange={(v) => set(k, { from: v })}
-                          />
-                          <Field
-                            id={`${k}-to`}
-                            label="To · কোথায়"
-                            value={l.to}
-                            onChange={(v) => set(k, { to: v })}
-                          />
-                          {t.returns && (
-                            <div className="grid gap-1">
-                              <Label htmlFor={`${k}-ret`} className="text-xs">
-                                Coming back (optional) · ফেরার তারিখ
-                              </Label>
-                              <Input
-                                id={`${k}-ret`}
-                                type="date"
-                                min={l.date || todayIso()}
-                                className="h-11 w-full min-w-0 rounded-none bg-white text-base"
-                                value={l.ret}
-                                onChange={(e) => set(k, { ret: e.target.value })}
-                              />
-                            </div>
-                          )}
-                          {t.classes.length > 0 && (
-                            <div className="grid gap-1">
-                              <span className="text-xs font-medium">Class · ক্লাস</span>
-                              <div className="flex flex-wrap gap-1.5">
-                                {t.classes.map((c) => (
-                                  <button
-                                    key={c}
-                                    type="button"
-                                    aria-pressed={l.cls === c}
-                                    onClick={() => set(k, { cls: c })}
-                                    className={`h-10 border px-3 text-[13px] ${l.cls === c ? "border-primary bg-primary text-primary-foreground" : "border-border bg-white"}`}
-                                  >
-                                    {c}
-                                  </button>
-                                ))}
+                        {open && (
+                          <div className="mt-5 grid gap-5 bg-resort-cream/60 p-4 sm:grid-cols-2">
+                            <TextField
+                              label="From"
+                              value={l.from}
+                              onChange={(v) => set(k, { from: v })}
+                            />
+                            <TextField
+                              label="To"
+                              value={l.to}
+                              onChange={(v) => set(k, { to: v })}
+                            />
+                            {t.returns && (
+                              <label className="grid min-w-0 gap-1">
+                                <span className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                                  Return (optional)
+                                </span>
+                                <Input
+                                  type="date"
+                                  min={l.date || todayIso()}
+                                  className={inputCls}
+                                  value={l.ret}
+                                  onChange={(e) => set(k, { ret: e.target.value })}
+                                />
+                              </label>
+                            )}
+                            {t.classes.length > 0 && (
+                              <div className="grid gap-2">
+                                <span className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                                  Class
+                                </span>
+                                <div className="flex flex-wrap gap-2">
+                                  {t.classes.map((c) => (
+                                    <button
+                                      key={c}
+                                      type="button"
+                                      aria-pressed={l.cls === c}
+                                      onClick={() => set(k, { cls: c })}
+                                      className={`h-9 rounded-full border px-4 text-[13px] ${l.cls === c ? "border-primary bg-primary text-primary-foreground" : "border-border bg-resort-white text-primary"}`}
+                                    >
+                                      {c}
+                                    </button>
+                                  ))}
+                                </div>
                               </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Step>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Block>
 
-          {/* Step 3 */}
-          <Step n={3} title="Where should we call you?" bn="কোন নম্বরে ফোন করব?">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field
-                id="tk-name"
-                label="Your name · নাম"
-                value={name}
-                onChange={setName}
-                autoComplete="name"
-              />
-              <Field
-                id="tk-phone"
-                label="Mobile · মোবাইল"
-                value={phone}
-                onChange={setPhone}
-                type="tel"
-                autoComplete="tel"
-                placeholder="01XXXXXXXXX"
-              />
-              <Field
-                id="tk-note"
-                label="Anything we should know? (optional) · কিছু বলার থাকলে"
-                value={note}
-                onChange={setNote}
-                placeholder="Children, preferred time, names…"
-                className="sm:col-span-2"
-              />
+            {/* 3. Who */}
+            <Block n="03" title="Your contact" sub="কোন নম্বরে ফোন করব" last>
+              <div className="grid gap-6 sm:grid-cols-2">
+                <TextField label="Full name" value={name} onChange={setName} autoComplete="name" />
+                <TextField
+                  label="Mobile number"
+                  value={phone}
+                  onChange={setPhone}
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="01XXXXXXXXX"
+                />
+              </div>
+              {showNote ? (
+                <div className="mt-6">
+                  <TextField
+                    label="Note (optional)"
+                    value={note}
+                    onChange={setNote}
+                    placeholder="Children, preferred time, names of travellers"
+                  />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowNote(true)}
+                  className="mt-5 text-[13px] text-primary underline decoration-resort-gold underline-offset-[6px]"
+                >
+                  + Add a note
+                </button>
+              )}
               {ref && (
-                <p className="text-xs text-muted-foreground sm:col-span-2">
+                <p className="mt-4 text-[12px] text-muted-foreground">
                   Linked to your room booking {ref.toUpperCase()}
                 </p>
               )}
-            </div>
-          </Step>
-
-          {error && (
-            <p
-              role="alert"
-              className="border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-            >
-              {error}
-            </p>
-          )}
-
-          {/* Phone: the button sits right under the form */}
-          <div className="grid gap-2 lg:hidden">
-            <SubmitButton pending={send.isPending} count={picked.length} />
-            <p className="text-center text-xs text-muted-foreground">
-              No payment now · এখন কোনো টাকা লাগবে না
-            </p>
+            </Block>
           </div>
-        </div>
 
-        {/* Summary and what happens next */}
-        <aside className="grid content-start gap-4 lg:sticky lg:top-24">
-          <div className="border border-border bg-white p-5">
-            <p className="font-display text-lg text-primary">Your request</p>
-            {picked.length === 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">Nothing chosen yet.</p>
+          {/* Your journey */}
+          <aside className="flex flex-col bg-resort-wood p-6 text-resort-cream sm:p-8 lg:p-10">
+            <p className="text-[11px] uppercase tracking-[0.22em] text-resort-gold">Your journey</p>
+            {ordered.length === 0 ? (
+              <p className="mt-6 text-[14px] leading-7 text-resort-cream/70">
+                Choose tickets and your trip to Saint Martin's is drawn here, step by step.
+              </p>
             ) : (
-              <ul className="mt-3 grid gap-2 text-sm">
-                {picked.map((k) => {
+              <ol className="mt-6">
+                {ordered.map((k, i) => {
                   const l = legFor(k);
                   const Icon = icons[k];
+                  const last = i === ordered.length - 1;
                   return (
-                    <li key={k} className="flex items-start gap-2">
-                      <Icon size={16} className="mt-0.5 shrink-0 text-resort-gold-deep" />
-                      <span>
-                        <span className="text-primary">{kindLabel(k)}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {l.date
-                            ? new Date(`${l.date}T00:00:00`).toLocaleDateString("en-GB", {
-                                day: "numeric",
-                                month: "short",
-                              })
-                            : "No date yet"}{" "}
-                          · {l.pax} {l.pax === 1 ? "person" : "people"}
+                    <li key={k} className="relative flex gap-4 pb-7 last:pb-0">
+                      {!last && (
+                        <span className="absolute left-[15px] top-9 h-[calc(100%-2.25rem)] w-px bg-resort-cream/20" />
+                      )}
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full border border-resort-gold/60 text-resort-gold">
+                        <Icon size={15} strokeWidth={1.6} />
+                      </span>
+                      <span className="min-w-0 pt-0.5">
+                        <span className="block font-display text-[17px] leading-tight">
+                          {kindLabel(k)}
+                        </span>
+                        <span className="block truncate text-[13px] text-resort-cream/70">
+                          {l.from} → {l.to}
+                        </span>
+                        <span className="block text-[12px] text-resort-cream/55">
+                          {l.date ? niceDate(l.date) : "Date to choose"} · {l.pax}{" "}
+                          {l.pax === 1 ? "person" : "people"}
                         </span>
                       </span>
                     </li>
                   );
                 })}
-              </ul>
+              </ol>
             )}
-            <div className="mt-5 hidden lg:block">
-              <SubmitButton pending={send.isPending} count={picked.length} />
-              <p className="mt-2 text-center text-xs text-muted-foreground">
-                No payment now · এখন টাকা লাগবে না
+            <div className="mt-auto pt-10">
+              {error && (
+                <p
+                  role="alert"
+                  className="mb-4 border-l-2 border-resort-gold bg-resort-cream/10 px-3 py-2 text-[13px]"
+                >
+                  {error}
+                </p>
+              )}
+              <Button
+                type="submit"
+                disabled={send.isPending}
+                className="h-14 w-full rounded-none bg-resort-gold text-[15px] font-medium text-resort-wood hover:bg-resort-cream"
+              >
+                {send.isPending ? (
+                  <LoaderCircle size={18} className="animate-spin" />
+                ) : (
+                  <>
+                    Request {ordered.length > 1 ? `${ordered.length} tickets` : "tickets"}{" "}
+                    <ArrowRight size={16} />
+                  </>
+                )}
+              </Button>
+              <p className="mt-3 text-center text-[12px] text-resort-cream/60">
+                No payment now · we call you first
               </p>
             </div>
-          </div>
-          <div className="bg-primary p-5 text-primary-foreground">
-            <p className="font-display text-lg">What happens next</p>
-            <ol className="mt-4 grid gap-3 text-sm">
-              {[
-                ["We call you with the price", "আমরা ফোন করে দাম জানাব"],
-                ["You say yes and pay", "রাজি হলে পেমেন্ট (বিকাশ/নগদ/ক্যাশ)"],
-                ["We send your ticket", "টিকেট আপনার হাতে"],
-              ].map(([en, b], i) => (
-                <li key={en} className="flex gap-3">
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-resort-gold text-xs text-resort-wood">
-                    {i + 1}
-                  </span>
-                  <span>
-                    {en}
-                    <span className="block text-xs text-primary-foreground/70">{b}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <div className="flex gap-3 border border-border bg-white p-4 text-[13px] leading-6 text-muted-foreground">
-            <ShieldCheck size={18} className="mt-0.5 shrink-0 text-resort-ocean" />
-            Ships run only in the season and can stop for bad weather. If that happens we help you
-            change your tickets.
-          </div>
-          {resortContact.phone && (
-            <a
-              href={`tel:${resortContact.phone}`}
-              className="flex items-center gap-3 border border-border bg-white p-4 text-primary hover:border-primary"
-            >
-              <PhoneCall size={18} className="text-resort-gold-deep" />
-              <span className="text-sm">
-                Rather talk? · সরাসরি কথা বলুন
-                <span className="block font-medium">{resortContact.phone}</span>
-              </span>
-            </a>
-          )}
-        </aside>
+          </aside>
+        </div>
       </form>
+
+      {/* How it works */}
+      <section className="mx-auto max-w-[1180px] px-6 py-16 sm:px-8 sm:py-20">
+        <div className="grid gap-10 border-t border-border pt-12 sm:grid-cols-3">
+          {[
+            [
+              "01",
+              "We call you",
+              "We check the seats and call or message you with the price.",
+              "আমরা ফোন করে দাম জানাব",
+            ],
+            [
+              "02",
+              "You confirm and pay",
+              "bKash, Nagad, bank or cash. Staying with us? It goes on your bill.",
+              "রাজি হলে পেমেন্ট",
+            ],
+            [
+              "03",
+              "Your ticket arrives",
+              "We send the ticket or hand it over, with everything you need.",
+              "টিকেট আপনার হাতে",
+            ],
+          ].map(([n, t, c, b]) => (
+            <div key={n}>
+              <p className="font-display text-[34px] leading-none text-resort-gold">{n}</p>
+              <h3 className="mt-4 text-[20px] text-primary">{t}</h3>
+              <p className="mt-2 text-[14px] leading-7 text-muted-foreground">{c}</p>
+              <p className="mt-1 text-[13px] text-muted-foreground/80">{b}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-12 max-w-2xl text-[13px] leading-6 text-muted-foreground">
+          Ships to Saint Martin's run only in the tourist season and can stop in bad weather; we
+          help you change your tickets if that happens. Changes and refunds follow the transport
+          company's rules.
+        </p>
+        {resortContact.phone && (
+          <a
+            href={`tel:${resortContact.phone}`}
+            className="mt-6 inline-flex items-center gap-2 text-[14px] text-primary underline decoration-resort-gold underline-offset-[6px]"
+          >
+            <PhoneCall size={16} /> Rather talk? Call {resortContact.phone}
+          </a>
+        )}
+      </section>
 
       <CheckRequest />
     </div>
   );
 }
 
-function Step({
+function Block({
   n,
   title,
-  bn: bangla,
-  muted,
+  sub,
+  last,
   children,
 }: {
-  n: number;
+  n: string;
   title: string;
-  bn: string;
-  muted?: boolean;
-  children: React.ReactNode;
+  sub: string;
+  last?: boolean;
+  children: ReactNode;
 }) {
   return (
-    <section className={`border border-border bg-white p-4 sm:p-6 ${muted ? "opacity-70" : ""}`}>
-      <h2 className="flex items-start gap-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-resort-gold font-display text-resort-wood">
-          {n}
-        </span>
-        <span>
-          <span className="block text-[20px] leading-tight text-primary">{title}</span>
-          <span className="text-[13px] text-muted-foreground">{bangla}</span>
-        </span>
-      </h2>
-      <div className="mt-4">{children}</div>
+    <section className={last ? "" : "mb-10 sm:mb-12"}>
+      <div className="mb-5 flex items-baseline gap-4">
+        <span className="font-display text-[15px] text-resort-gold-deep">{n}</span>
+        <h2 className="text-[22px] leading-tight text-primary sm:text-[26px]">{title}</h2>
+        <span className="hidden text-[13px] text-muted-foreground sm:inline">{sub}</span>
+      </div>
+      {children}
     </section>
   );
 }
 
-function Field({
-  id,
+function TextField({
   label,
   value,
   onChange,
   type = "text",
   autoComplete,
   placeholder,
-  className = "",
 }: {
-  id: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
   type?: string;
   autoComplete?: string;
   placeholder?: string;
-  className?: string;
 }) {
   return (
-    <div className={`grid gap-1 ${className}`}>
-      <Label htmlFor={id} className="text-xs">
-        {label}
-      </Label>
+    <label className="grid min-w-0 gap-1">
+      <span className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
       <Input
-        id={id}
         type={type}
         autoComplete={autoComplete}
         placeholder={placeholder}
         maxLength={type === "tel" ? 20 : 200}
-        className="h-12 rounded-none bg-white text-base"
+        className={inputCls}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
-    </div>
-  );
-}
-
-function SubmitButton({ pending, count }: { pending: boolean; count: number }) {
-  return (
-    <Button type="submit" disabled={pending} className={`${goldButton} h-14 w-full text-[15px]`}>
-      {pending ? (
-        <LoaderCircle size={18} className="animate-spin" />
-      ) : (
-        <span className="leading-tight">
-          Send request{count > 1 ? ` (${count} tickets)` : ""}
-          <span className="block text-[11px] font-normal opacity-80">অনুরোধ পাঠান</span>
-        </span>
-      )}
-    </Button>
+    </label>
   );
 }
 
 function Done({ nos, phone, onAgain }: { nos: string[]; phone: string; onAgain: () => void }) {
   return (
-    <section className="bg-resort-cream px-4 py-12 sm:px-8 sm:py-20">
-      <div className="mx-auto max-w-xl border border-border bg-white p-6 text-center sm:p-10">
-        <span className="mx-auto grid size-16 place-items-center rounded-full bg-resort-ocean-soft text-resort-ocean">
-          <CircleCheck size={32} />
-        </span>
-        <h1 className="mt-5 text-[28px] leading-tight text-primary sm:text-[34px]">
-          We got your request
+    <section className="bg-resort-cream px-4 py-14 sm:px-8 sm:py-24">
+      <div className="mx-auto max-w-xl bg-resort-white p-8 text-center shadow-[0_24px_60px_-28px_color-mix(in_oklab,var(--resort-wood)_45%,transparent)] sm:p-12">
+        <CircleCheck size={40} strokeWidth={1.3} className="mx-auto text-resort-ocean" />
+        <h1 className="mt-5 text-[30px] leading-tight text-primary sm:text-[38px]">
+          Request received
         </h1>
-        <p className="mt-1 text-[15px] text-muted-foreground">আপনার অনুরোধ পেয়েছি</p>
-        <div className="mx-auto mt-6 max-w-xs border-y border-border py-4">
-          <p className="text-xs text-muted-foreground">Your request number · অনুরোধ নম্বর</p>
-          <p className="mt-1 font-display text-2xl tracking-[0.1em] text-primary">
-            {nos.join(", ")}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">Keep this number · নম্বরটা রেখে দিন</p>
-        </div>
-        <ol className="mx-auto mt-6 grid max-w-sm gap-3 text-left text-sm">
-          {[
-            [`We will call ${phone} with the price`, "এই নম্বরে ফোন করে দাম জানাব"],
-            ["Say yes and pay by bKash, Nagad or cash", "রাজি হলে পেমেন্ট করবেন"],
-            ["We send you the ticket", "তারপর টিকেট পাঠাব"],
-          ].map(([en, b], i) => (
-            <li key={en} className="flex gap-3">
-              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs text-primary-foreground">
-                {i + 1}
-              </span>
-              <span className="text-primary">
-                {en}
-                <span className="block text-xs text-muted-foreground">{b}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-        <p className="mt-6 text-sm text-muted-foreground">
-          Nothing is booked or charged until you say yes.
+        <p className="mt-2 text-[15px] text-muted-foreground">
+          We'll call {phone} with the price. Nothing is booked or charged until you say yes.
         </p>
-        <div className="mt-6 grid gap-2 sm:flex sm:justify-center">
-          <Button onClick={onAgain} className={`${goldButton} h-12 px-6`}>
+        <div className="mx-auto mt-8 max-w-xs border-y border-border py-5">
+          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+            Request number
+          </p>
+          <p className="mt-2 font-display text-[28px] tracking-[0.08em] text-primary">
+            {nos.join(" · ")}
+          </p>
+          <p className="mt-1 text-[12px] text-muted-foreground">
+            Keep it to check your request · নম্বরটা রেখে দিন
+          </p>
+        </div>
+        <div className="mt-8 grid gap-3 sm:flex sm:justify-center">
+          <Button
+            onClick={onAgain}
+            className="h-12 rounded-none bg-resort-gold px-6 text-resort-wood hover:bg-primary hover:text-primary-foreground"
+          >
             Ask for more tickets
           </Button>
-          <Button asChild variant="outline" className="h-12 rounded-none">
+          <Button asChild variant="outline" className="h-12 rounded-none px-6">
             <Link to="/booking">Book a room</Link>
           </Button>
         </div>
@@ -732,6 +693,22 @@ type Found = {
   status: string;
   total_cents: number;
   ticket_ref: string;
+};
+
+const statusText: Record<string, { en: string; bn: string; dot: string }> = {
+  new: { en: "Received, we will call you", bn: "পেয়েছি, ফোন করব", dot: "bg-resort-gold" },
+  quoted: {
+    en: "Price given, waiting for your yes",
+    bn: "দাম জানানো হয়েছে",
+    dot: "bg-resort-teal",
+  },
+  billed: {
+    en: "Confirmed, pay to get the ticket",
+    bn: "কনফার্ম, পেমেন্ট করুন",
+    dot: "bg-resort-ocean",
+  },
+  issued: { en: "Your ticket is ready", bn: "টিকেট তৈরি", dot: "bg-emerald-600" },
+  cancelled: { en: "Cancelled", bn: "বাতিল", dot: "bg-red-600" },
 };
 
 function CheckRequest() {
@@ -761,39 +738,34 @@ function CheckRequest() {
     },
   });
   return (
-    <section
-      id="check"
-      className="scroll-mt-24 border-t border-border bg-white px-4 py-12 sm:px-8 sm:py-16"
-    >
-      <div className="mx-auto max-w-[1080px]">
-        <h2 className="text-[26px] leading-tight text-primary sm:text-[30px]">
-          Already asked? Check your request
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">আগে অনুরোধ করেছেন? অবস্থা দেখুন</p>
+    <section id="check" className="scroll-mt-24 bg-resort-white">
+      <div className="mx-auto grid max-w-[1180px] gap-8 px-6 py-14 sm:px-8 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-end">
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.22em] text-resort-gold-deep">
+            Already asked?
+          </p>
+          <h2 className="mt-3 text-[26px] leading-tight text-primary sm:text-[30px]">
+            Check your request
+          </h2>
+          <p className="mt-1 text-[13px] text-muted-foreground">অনুরোধের অবস্থা দেখুন</p>
+        </div>
         <form
-          className="mt-6 grid gap-3 sm:grid-cols-[180px_220px_auto] sm:items-end"
+          className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
           onSubmit={(e) => {
             e.preventDefault();
             setError("");
             find.mutate();
           }}
         >
-          <Field
-            id="ck-no"
-            label="Request number · নম্বর"
-            value={no}
-            onChange={setNo}
-            placeholder="TK0012"
-          />
-          <Field
-            id="ck-phone"
-            label="Mobile · মোবাইল"
+          <TextField label="Request number" value={no} onChange={setNo} placeholder="TK0012" />
+          <TextField
+            label="Mobile number"
             value={phone}
             onChange={setPhone}
             type="tel"
             placeholder="01XXXXXXXXX"
           />
-          <Button type="submit" disabled={find.isPending} className="h-12 gap-2 rounded-none px-6">
+          <Button type="submit" disabled={find.isPending} className="h-12 gap-2 rounded-none px-7">
             {find.isPending ? (
               <LoaderCircle size={16} className="animate-spin" />
             ) : (
@@ -802,39 +774,44 @@ function CheckRequest() {
             Check
           </Button>
         </form>
-        {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
-        {rows && rows.length > 0 && (
-          <ul className="mt-6 grid gap-3 sm:grid-cols-2">
-            {rows.map((r) => {
-              const s = statusText[r.status] ?? statusText["new"]!;
-              return (
-                <li key={r.request_no} className="border border-border p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-primary">
-                      {kindLabel(r.kind)} · {r.passengers}{" "}
-                      {r.passengers === 1 ? "person" : "people"}
-                      <span className="block text-sm text-muted-foreground">
-                        {r.from_place} → {r.to_place} ·{" "}
-                        {new Date(`${r.travel_date}T00:00:00`).toLocaleDateString("en-GB", {
-                          day: "numeric",
-                          month: "short",
-                        })}
-                      </span>
-                    </p>
-                    <span className="text-xs text-muted-foreground">{r.request_no}</span>
-                  </div>
-                  <p className={`mt-3 px-3 py-2 text-sm ${s.tone}`}>
-                    {s.en}
-                    <span className="block text-xs opacity-80">{s.bn}</span>
-                  </p>
-                  {r.total_cents > 0 && (
-                    <p className="mt-2 text-sm">Price: {formatMoney(r.total_cents)}</p>
-                  )}
-                  {r.ticket_ref && <p className="mt-1 text-sm">Ticket / PNR: {r.ticket_ref}</p>}
-                </li>
-              );
-            })}
-          </ul>
+        {(error || (rows && rows.length > 0)) && (
+          <div className="lg:col-span-2">
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            {rows && rows.length > 0 && (
+              <ul className="grid gap-px bg-border sm:grid-cols-2">
+                {rows.map((r) => {
+                  const s = statusText[r.status] ?? statusText["new"]!;
+                  return (
+                    <li key={r.request_no} className="bg-resort-white p-5">
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="text-primary">
+                          {kindLabel(r.kind)}
+                          <span className="block text-[13px] text-muted-foreground">
+                            {r.from_place} → {r.to_place} · {niceDate(r.travel_date)} ·{" "}
+                            {r.passengers} {r.passengers === 1 ? "person" : "people"}
+                          </span>
+                        </p>
+                        <span className="text-[12px] text-muted-foreground">{r.request_no}</span>
+                      </div>
+                      <p className="mt-4 flex items-center gap-2 text-[14px] text-primary">
+                        <span className={`size-2 rounded-full ${s.dot}`} />
+                        {s.en}
+                        <span className="text-[12px] text-muted-foreground">· {s.bn}</span>
+                      </p>
+                      {r.total_cents > 0 && (
+                        <p className="mt-1 text-[13px] text-muted-foreground">
+                          Price {formatMoney(r.total_cents)}
+                        </p>
+                      )}
+                      {r.ticket_ref && (
+                        <p className="mt-1 text-[13px] text-primary">Ticket / PNR {r.ticket_ref}</p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         )}
       </div>
     </section>
