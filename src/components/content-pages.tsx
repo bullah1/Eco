@@ -16,7 +16,8 @@ import {
   TravelGuideSection,
 } from "@/components/home-sections";
 import { RoomCategories } from "@/components/room-categories";
-import { allGalleryPhotos, galleryCategories, heroSlides } from "@/lib/resort-content";
+import { heroSlides } from "@/lib/resort-content";
+import { useGallery } from "@/lib/site-content";
 
 export function PageHero({
   title,
@@ -106,6 +107,7 @@ export function ExperiencesPage() {
 export function GalleryPage() {
   const [filter, setFilter] = useState<number | null>(null);
   const [open, setOpen] = useState<number | null>(null);
+  const { categories: galleryCategories, all: allGalleryPhotos } = useGallery();
   const photos = filter === null ? allGalleryPhotos : (galleryCategories[filter]?.photos ?? []);
   const current = open === null ? null : photos[open];
   const step = (d: number) =>
@@ -157,7 +159,7 @@ export function GalleryPage() {
             {photos.map((photo, i) => (
               <Reveal
                 as="li"
-                key={photo.alt}
+                key={photo.src}
                 delay={(i % 4) * 70}
                 className={i % 5 === 0 ? "col-span-2 row-span-2" : ""}
               >

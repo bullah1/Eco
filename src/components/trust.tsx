@@ -3,27 +3,17 @@ import { BedDouble, MessageCircle, Phone, UserRoundCheck, Coffee, Wallet } from 
 
 import { homeFaqs, useSiteContent } from "@/lib/site-content";
 
-const promises = [
-  { Icon: UserRoundCheck, title: "No account needed", copy: "Book with your name and mobile" },
-  {
-    Icon: Wallet,
-    title: "No payment to request",
-    copy: "The resort explains payment when it calls",
-  },
-  { Icon: BedDouble, title: "Rooms held for you", copy: "While the resort confirms your request" },
-  {
-    Icon: Coffee,
-    title: "Breakfast included",
-    copy: "Every morning with your room",
-  },
-];
+const promiseIcons = [UserRoundCheck, Wallet, BedDouble, Coffee];
 
 /** Plain facts about how booking works, shown where guests decide. */
 export function TrustStrip() {
+  const promises = useSiteContent()
+    .sections.promises.map((p, i) => ({ ...p, Icon: promiseIcons[i % promiseIcons.length]! }))
+    .filter((p) => p.title.trim());
   return (
     <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 px-1 sm:mt-6 sm:gap-x-6 sm:gap-y-5 lg:grid-cols-4">
-      {promises.map(({ Icon, title, copy }) => (
-        <li key={title} className="flex items-center gap-2 sm:items-start sm:gap-3">
+      {promises.map(({ Icon, title, copy }, i) => (
+        <li key={i} className="flex items-center gap-2 sm:items-start sm:gap-3">
           <Icon size={18} strokeWidth={1.5} className="shrink-0 text-resort-gold-deep sm:mt-0.5" />
           <span>
             <span className="block text-xs font-medium text-primary sm:text-[13px]">{title}</span>

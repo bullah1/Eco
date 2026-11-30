@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Reveal } from "@/components/reveal";
+import { useSiteContent } from "@/lib/site-content";
 import { SectionHeading } from "@/components/resort-site";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -171,6 +172,7 @@ function ReviewForm({ onDone }: { onDone: () => void }) {
 }
 
 export function ReviewsSection() {
+  const head = useSiteContent().sections.reviews;
   const [open, setOpen] = useState(false);
   const query = useQuery({
     queryKey: ["guest-reviews"],
@@ -196,7 +198,7 @@ export function ReviewsSection() {
       <div className="mx-auto max-w-[1180px]">
         <Reveal className="flex flex-wrap items-end justify-between gap-6">
           <div id="reviews-title">
-            <SectionHeading eyebrow="Guest reviews" title="What our guests say" />
+            <SectionHeading eyebrow={head.eyebrow} title={head.title} copy={head.copy} />
           </div>
           <div className="flex flex-wrap items-center gap-5">
             {reviews.length > 0 && (

@@ -33,22 +33,12 @@ import {
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Reveal } from "@/components/reveal";
 import { SectionHeading } from "@/components/resort-site";
-import {
-  activities,
-  dining,
-  galleryCategories,
-  heroSlides,
-  indoorGames,
-  indoorGamesImage,
-  packages,
-  resortContact,
-  travelGuide,
-} from "@/lib/resort-content";
+import { heroSlides, resortContact } from "@/lib/resort-content";
 import { stayConcepts } from "@/lib/resort-data";
 import { supabase } from "@/integrations/supabase/client";
 import { getRoomMedia } from "@/lib/room-media";
 import { formatMoney } from "@/lib/room-booking";
-import { homeFaqs, useSiteContent } from "@/lib/site-content";
+import { homeFaqs, nth, photo, sitePhotos, useGallery, useSiteContent } from "@/lib/site-content";
 
 const wrap = "mx-auto max-w-[1180px]";
 const pad = "px-6 py-16 sm:px-8 sm:py-24 lg:py-28";
@@ -65,6 +55,7 @@ const goldButton =
 
 export function HomeRooms({ layout = "carousel" }: { layout?: "carousel" | "grid" } = {}) {
   const scroller = useRef<HTMLDivElement>(null);
+  const heading = useSiteContent().sections.rooms;
   const query = useQuery({
     queryKey: ["home-room-types"],
     queryFn: async () => {
@@ -103,9 +94,13 @@ export function HomeRooms({ layout = "carousel" }: { layout?: "carousel" | "grid
       <div className={wrap}>
         <Reveal className="flex flex-wrap items-end justify-between gap-6">
           <SectionHeading
-            eyebrow={layout === "grid" ? "All rooms" : "Stay"}
-            title={layout === "grid" ? "Find the right room" : "Rooms and suites"}
-            copy="Pick the room that suits your stay. Prices are per night."
+            eyebrow={layout === "grid" ? "All rooms" : heading.eyebrow}
+            title={layout === "grid" ? "Find the right room" : heading.title}
+            copy={
+              layout === "grid"
+                ? "Pick the room that suits your stay. Prices are per night."
+                : heading.copy
+            }
           />
           {layout === "carousel" && rooms.length > 3 && (
             <div className="hidden gap-2 sm:flex">
@@ -299,8 +294,9 @@ export function FacilitiesSection() {
         <Reveal>
           <SectionHeading
             center
-            title="Resort facilities"
-            copy="Everything you need for an easy stay on the island"
+            eyebrow={site.sections.facilities.eyebrow}
+            title={site.sections.facilities.title}
+            copy={site.sections.facilities.copy}
           />
         </Reveal>
         <ul className="mx-auto mt-10 grid max-w-[980px] grid-cols-2 gap-x-5 gap-y-8 sm:mt-16 sm:gap-x-12 sm:gap-y-12 lg:grid-cols-3">
@@ -332,31 +328,34 @@ export function FacilitiesSection() {
 /* ---------- Dining ---------- */
 
 export function DiningSection() {
+  const d = useSiteContent().dining;
   return (
     <section id="dining" className={`scroll-mt-24 bg-resort-cream ${pad}`}>
       <div className={`${wrap} grid items-center gap-10 lg:grid-cols-2 lg:gap-20`}>
         <Reveal className="relative">
           <div className="sagara-image-frame aspect-[16/10] sm:aspect-[5/4] lg:aspect-[4/5]">
             <img
-              src={dining.image.src}
-              alt={dining.image.alt}
+              src={photo(d.image, sitePhotos.dining.src)}
+              alt={d.image ? d.title : sitePhotos.dining.alt}
               loading="lazy"
               className="size-full object-cover"
             />
           </div>
-          <div className="absolute -bottom-6 right-4 hidden max-w-[240px] sm:block bg-primary p-6 text-primary-foreground sm:right-8">
-            <p className="font-display text-lg">Breakfast is on us</p>
-            <p className="mt-2 text-xs leading-5 text-primary-foreground/70">
-              Every room includes breakfast. Order lunch, dinner or a BBQ during your stay
-            </p>
-          </div>
+          {d.noteTitle && (
+            <div className="absolute -bottom-6 right-4 hidden max-w-[240px] sm:block bg-primary p-6 text-primary-foreground sm:right-8">
+              <p className="font-display text-lg">{d.noteTitle}</p>
+              {d.noteCopy && (
+                <p className="mt-2 text-xs leading-5 text-primary-foreground/70">{d.noteCopy}</p>
+              )}
+            </div>
+          )}
         </Reveal>
         <Reveal delay={120}>
-          <SectionHeading eyebrow="Dining" title={dining.title} copy={dining.copy} />
+          <SectionHeading eyebrow={d.eyebrow} title={d.title} copy={d.copy} />
           <ul className="mt-10 border-t border-border">
-            {dining.menu.map((item) => (
+            {d.menu.map((item, i) => (
               <li
-                key={item.name}
+                key={i}
                 className="flex items-baseline justify-between gap-6 border-b border-border py-5"
               >
                 <span>
@@ -381,23 +380,26 @@ export function DiningSection() {
 /* ---------- Activities ---------- */
 
 export function ActivitiesSection() {
+  const site = useSiteContent();
+  const head = site.sections.activities;
   return (
     <section id="activities" className={`scroll-mt-24 bg-resort-white ${pad}`}>
       <div className={wrap}>
         <Reveal className="grid gap-6 lg:grid-cols-2 lg:items-end">
-          <SectionHeading eyebrow="Things to do" title="Activities on the island" />
-          <p className="max-w-md text-[15px] leading-7 text-muted-foreground lg:justify-self-end">
-            Out on the water by day, music and fire by night. Ask the front desk or add an activity
-            when you book.
-          </p>
+          <SectionHeading eyebrow={head.eyebrow} title={head.title} />
+          {head.copy && (
+            <p className="max-w-md text-[15px] leading-7 text-muted-foreground lg:justify-self-end">
+              {head.copy}
+            </p>
+          )}
         </Reveal>
         <Reveal className={`mt-10 sm:mt-14 ${swipeRow} sm:grid-cols-2 lg:grid-cols-4`}>
-          {activities.map((item, i) => (
-            <article key={item.name} className={`group relative overflow-hidden ${swipeItem}`}>
+          {site.activities.map((item, i) => (
+            <article key={i} className={`group relative overflow-hidden ${swipeItem}`}>
               <div className="sagara-image-frame aspect-[3/4]">
                 <img
-                  src={packages[i % packages.length]!.image.src}
-                  alt={packages[i % packages.length]!.image.alt}
+                  src={photo(item.image, nth(sitePhotos.activities, i).src)}
+                  alt={item.image ? item.name : nth(sitePhotos.activities, i).alt}
                   loading="lazy"
                   className="size-full object-cover"
                 />
@@ -428,27 +430,24 @@ export function ActivitiesSection() {
 const gameIcons = [CircleDot, Target, Crown, Dices, Spade, Puzzle];
 
 export function IndoorGamesSection() {
+  const site = useSiteContent();
+  const head = site.sections.games;
   return (
     <section className={`bg-resort-deep text-resort-cream ${pad}`}>
       <div className={`${wrap} grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20`}>
         <Reveal>
-          <SectionHeading
-            light
-            eyebrow="Indoors"
-            title="Games for rainy days and late evenings"
-            copy="The lounge has games for every age. Ask at the front desk for boards, bats and cards."
-          />
+          <SectionHeading light eyebrow={head.eyebrow} title={head.title} copy={head.copy} />
           <div className="sagara-image-frame mt-8 aspect-[16/10]">
             <img
-              src={indoorGamesImage.src}
-              alt={indoorGamesImage.alt}
+              src={photo(site.games.image, sitePhotos.games.src)}
+              alt={site.games.image ? head.title : sitePhotos.games.alt}
               loading="lazy"
               className="size-full object-cover"
             />
           </div>
         </Reveal>
         <ul className="grid grid-cols-3 border-l border-t border-resort-cream/15">
-          {indoorGames.map((game, i) => {
+          {site.games.items.map((game, i) => {
             const Icon = gameIcons[i % gameIcons.length] ?? Dices;
             return (
               <Reveal
@@ -477,28 +476,30 @@ export function IndoorGamesSection() {
 
 export function PackagesSection() {
   const site = useSiteContent();
+  const head = site.sections.packages;
   return (
     <section className="relative bg-resort-white px-6 pb-16 sm:px-8 sm:pb-24 lg:pb-28">
       <div className="absolute inset-x-0 top-0 h-[340px] bg-resort-gold sm:h-[360px]" />
       <div className={`relative ${wrap} pt-16 sm:pt-20 lg:pt-24`}>
         <Reveal className="max-w-2xl">
-          <p className="text-[13px] font-medium text-resort-wood/70">Offers</p>
+          {head.eyebrow && (
+            <p className="text-[13px] font-medium text-resort-wood/70">{head.eyebrow}</p>
+          )}
           <h2 className="mt-3 text-[34px] leading-[1.15] text-resort-wood sm:text-[42px]">
-            Featured packages
+            {head.title}
           </h2>
           <span className="mt-5 block h-px w-12 bg-resort-wood/40" />
-          <p className="mt-5 max-w-xl text-[15px] leading-7 text-resort-wood/75">
-            Rooms, breakfast and activities together for one price. Ask the resort for the current
-            rate.
-          </p>
+          {head.copy && (
+            <p className="mt-5 max-w-xl text-[15px] leading-7 text-resort-wood/75">{head.copy}</p>
+          )}
         </Reveal>
         <Reveal className={`mt-10 sm:mt-12 ${swipeRow} sm:grid-cols-2 lg:grid-cols-3`}>
           {site.packages.map((item, i) => (
-            <article key={item.name} className={`group flex flex-col bg-resort-white ${swipeItem}`}>
+            <article key={i} className={`group flex flex-col bg-resort-white ${swipeItem}`}>
               <div className="sagara-image-frame aspect-[4/3]">
                 <img
-                  src={packages[i % packages.length]!.image.src}
-                  alt={packages[i % packages.length]!.image.alt}
+                  src={photo(item.image, nth(sitePhotos.packages, i).src)}
+                  alt={item.image ? item.name : nth(sitePhotos.packages, i).alt}
                   loading="lazy"
                   className="size-full object-cover"
                 />
@@ -531,17 +532,19 @@ export function PackagesSection() {
 
 export function GallerySection() {
   const [category, setCategory] = useState<number | null>(null);
-  const [photo, setPhoto] = useState(0);
+  const [shown, setShown] = useState(0);
+  const { categories: galleryCategories } = useGallery();
+  const title = useSiteContent().sections.gallery.title;
   const photos = category === null ? [] : (galleryCategories[category]?.photos ?? []);
-  const current = photos[photo];
-  const step = (d: number) => setPhoto((i) => (i + d + photos.length) % photos.length);
+  const current = photos[shown];
+  const step = (d: number) => setShown((i) => (i + d + photos.length) % photos.length);
 
   return (
     <section className={`bg-resort-cream ${pad}`}>
       <div className={wrap}>
         <Reveal className="flex items-center justify-center gap-5">
           <span className="h-px w-12 bg-resort-gold sm:w-20" />
-          <h2 className="text-[34px] text-primary sm:text-[42px]">Our gallery</h2>
+          <h2 className="text-center text-[34px] text-primary sm:text-[42px]">{title}</h2>
           <span className="h-px w-12 bg-resort-gold sm:w-20" />
         </Reveal>
         <Reveal as="ul" className={`mt-10 sm:mt-14 ${swipeRow} sm:grid-cols-3 lg:grid-cols-5`}>
@@ -551,7 +554,7 @@ export function GallerySection() {
                 type="button"
                 onClick={() => {
                   setCategory(i);
-                  setPhoto(0);
+                  setShown(0);
                 }}
                 className="group block w-full text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-resort-teal"
                 aria-label={`Open ${cat.name} photos`}
@@ -599,7 +602,7 @@ export function GallerySection() {
               <ChevronLeft size={16} /> Previous
             </Button>
             <span className="tabular-nums text-resort-cream/70">
-              {current?.alt ? `${photo + 1} / ${photos.length}` : ""}
+              {current ? `${shown + 1} / ${photos.length}` : ""}
             </span>
             <Button
               variant="ghost"
@@ -618,19 +621,21 @@ export function GallerySection() {
 /* ---------- Travel guide ---------- */
 
 export function TravelGuideSection() {
+  const site = useSiteContent();
+  const head = site.sections.travel;
   return (
     <section className={`bg-resort-white ${pad}`}>
       <div className={wrap}>
         <Reveal>
-          <SectionHeading eyebrow="Plan your trip" title="Before you travel" />
+          <SectionHeading eyebrow={head.eyebrow} title={head.title} copy={head.copy} />
         </Reveal>
         <Reveal className={`mt-10 sm:mt-12 ${swipeRow} sm:grid-cols-2 lg:grid-cols-3`}>
-          {travelGuide.map((item) => (
-            <article key={item.title} className={`group ${swipeItem}`}>
+          {site.travel.map((item, i) => (
+            <article key={i} className={`group ${swipeItem}`}>
               <div className="sagara-image-frame aspect-[16/10]">
                 <img
-                  src={item.image.src}
-                  alt={item.image.alt}
+                  src={photo(item.image, nth(sitePhotos.travel, i).src)}
+                  alt={item.image ? item.title : nth(sitePhotos.travel, i).alt}
                   loading="lazy"
                   className="size-full object-cover"
                 />
@@ -655,7 +660,11 @@ export function ContactFaqSection() {
     <section className={`bg-resort-cream ${pad}`}>
       <div className={`${wrap} grid gap-16 lg:grid-cols-2 lg:gap-20`}>
         <Reveal>
-          <SectionHeading eyebrow="Find us" title="Saint Martin's Island" />
+          <SectionHeading
+            eyebrow={site.sections.findUs.eyebrow}
+            title={site.sections.findUs.title}
+            copy={site.sections.findUs.copy}
+          />
           <ul className="mt-8 space-y-4 text-sm text-foreground">
             <li className="flex items-center gap-3">
               <MapPin size={17} className="text-resort-gold-deep" />
@@ -699,7 +708,11 @@ export function ContactFaqSection() {
           </a>
         </Reveal>
         <Reveal delay={120}>
-          <SectionHeading eyebrow="Questions" title="Good to know" />
+          <SectionHeading
+            eyebrow={site.sections.faq.eyebrow}
+            title={site.sections.faq.title}
+            copy={site.sections.faq.copy}
+          />
           <Accordion type="single" collapsible className="mt-8 border-t border-border">
             {homeFaqs(site.faq).map((f, i) => (
               <AccordionItem key={f.q} value={`f${i}`} className="border-border">
@@ -721,30 +734,30 @@ export function ContactFaqSection() {
 /* ---------- Final call to action ---------- */
 
 export function FinalCta() {
-  const image = heroSlides[0]!;
+  const cta = useSiteContent().sections.cta;
   return (
     <section className="relative isolate overflow-hidden px-6 py-20 text-center sm:px-8 sm:py-28 lg:py-36">
       <img
-        src={image.image}
+        src={photo(cta.image, sitePhotos.cta.src)}
         alt=""
         loading="lazy"
         className="absolute inset-0 -z-20 size-full object-cover"
       />
       <div className="absolute inset-0 -z-10 bg-resort-wood/80" />
       <Reveal className="mx-auto max-w-2xl text-resort-cream">
-        <p className="text-[13px] font-medium text-resort-gold">Santa Monica Eco Beach Resort</p>
-        <h2 className="mt-4 text-[36px] leading-[1.12] sm:text-[52px]">
-          Plan your stay by the sea
-        </h2>
-        <p className="mx-auto mt-5 max-w-md text-[15px] leading-7 text-resort-cream/75">
-          Choose your dates and rooms, breakfast included. The resort confirms every request.
-        </p>
+        {cta.eyebrow && <p className="text-[13px] font-medium text-resort-gold">{cta.eyebrow}</p>}
+        <h2 className="mt-4 text-[36px] leading-[1.12] sm:text-[52px]">{cta.title}</h2>
+        {cta.copy && (
+          <p className="mx-auto mt-5 max-w-md text-[15px] leading-7 text-resort-cream/75">
+            {cta.copy}
+          </p>
+        )}
         <Button
           asChild
           className="mt-10 h-12 rounded-none bg-resort-gold px-9 text-[13px] font-medium text-resort-wood transition-colors hover:bg-resort-white"
         >
           <Link to="/booking">
-            Check availability <ArrowRight size={15} />
+            {cta.button || "Check availability"} <ArrowRight size={15} />
           </Link>
         </Button>
       </Reveal>

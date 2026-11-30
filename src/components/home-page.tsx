@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/reveal";
 import { ReviewsSection } from "@/components/reviews";
 import { TrustStrip } from "@/components/trust";
-import { heroSlides, welcome } from "@/lib/resort-content";
 import {
   ActivitiesSection,
   ContactFaqSection,
@@ -19,15 +18,19 @@ import {
   PackagesSection,
   TravelGuideSection,
 } from "@/components/home-sections";
-import { homeFaqs, useSiteContent } from "@/lib/site-content";
+import { nth, photo, sitePhotos, useSiteContent } from "@/lib/site-content";
 
 const field =
   "mt-1 h-11 w-full border border-border bg-resort-white px-3 text-base sm:text-sm text-foreground outline-none transition-colors focus:border-resort-teal focus-visible:ring-2 focus-visible:ring-resort-teal/30";
 
 function Hero() {
   const [index, setIndex] = useState(0);
-  const text = useSiteContent().hero;
-  const count = heroSlides.length;
+  const site = useSiteContent();
+  const slides = site.hero.map((s, i) => {
+    const original = nth(sitePhotos.hero, i);
+    return { ...s, image: photo(s.image, original.src), alt: s.image ? s.title : original.alt };
+  });
+  const count = slides.length;
   const go = (step: number) => setIndex((current) => (current + step + count) % count);
 
   useEffect(() => {
@@ -37,7 +40,7 @@ function Hero() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
-  const slide = { ...heroSlides[index]!, ...(text[index] ?? {}) };
+  const slide = slides[index] ?? slides[0]!;
 
   return (
     <section
@@ -45,9 +48,9 @@ function Hero() {
       aria-roledescription="carousel"
       aria-label="Santa Monica Eco Beach Resort"
     >
-      {heroSlides.map((item, i) => (
+      {slides.map((item, i) => (
         <div
-          key={item.alt}
+          key={i}
           className="hero-slide absolute inset-0 -z-20"
           data-active={i === index ? "true" : "false"}
           style={{ opacity: i === index ? 1 : 0 }}
@@ -74,7 +77,7 @@ function Hero() {
         <div key={index} className="hero-copy-in max-w-xl text-resort-cream" aria-live="polite">
           <p className="flex items-center gap-3 text-[13px] text-resort-gold">
             <span className="h-px w-10 bg-resort-gold" />
-            Saint Martin's Island · 20°37′N 92°19′E
+            {site.sections.heroTag}
           </p>
           <h1 className="mt-6 text-[40px] font-medium leading-[1.08] sm:text-[56px] lg:text-[64px]">
             {slide.title}
@@ -227,22 +230,32 @@ function BookingBar() {
 }
 
 function Welcome() {
-  const welcomeText = useSiteContent().welcome;
+  const site = useSiteContent();
+  const welcomeText = site.welcome;
   return (
     <section className="bg-resort-white px-6 pb-16 pt-14 sm:px-8 sm:pb-24 sm:pt-20 lg:pb-32 lg:pt-28">
       <div className="mx-auto grid max-w-[1180px] items-center gap-14 lg:grid-cols-[1.05fr_1fr] lg:gap-20">
         <Reveal className="grid grid-cols-2 gap-4">
-          {welcome.images.map((img, i) => (
+          {sitePhotos.welcome.map((img, i) => (
             <div
-              key={img.alt}
+              key={i}
               className={`sagara-image-frame aspect-[4/5] sm:aspect-[3/4] ${i === 1 ? "mt-8 sm:mt-12" : ""}`}
             >
-              <img src={img.src} alt={img.alt} loading="lazy" className="size-full object-cover" />
+              <img
+                src={photo(welcomeText.images[i], img.src)}
+                alt={welcomeText.images[i] ? welcomeText.title : img.alt}
+                loading="lazy"
+                className="size-full object-cover"
+              />
             </div>
           ))}
         </Reveal>
         <Reveal delay={120}>
-          <p className="text-[13px] font-medium text-resort-ocean">Welcome</p>
+          {site.sections.welcome.eyebrow && (
+            <p className="text-[13px] font-medium text-resort-ocean">
+              {site.sections.welcome.eyebrow}
+            </p>
+          )}
           <h2 className="mt-3 text-[34px] leading-[1.15] text-primary sm:text-[44px]">
             {welcomeText.title}
           </h2>

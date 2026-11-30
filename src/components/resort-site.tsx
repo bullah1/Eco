@@ -321,7 +321,8 @@ function MobileTabBar() {
 }
 
 export function ResortFooter() {
-  const c = useSiteContent().contact;
+  const site = useSiteContent();
+  const c = site.contact;
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Phones keep the booking flow focused: no footer under the fixed action bar.
   const inBooking = pathname.startsWith("/booking");
@@ -332,9 +333,11 @@ export function ResortFooter() {
       <div className="mx-auto grid max-w-[1240px] grid-cols-2 gap-x-6 gap-y-10 px-6 py-14 sm:gap-12 sm:px-8 sm:py-16 lg:grid-cols-[1.4fr_1fr_1fr_1fr] lg:py-20">
         <div className="col-span-2 lg:col-span-1">
           <BrandLogo tone="dark" size="lg" />
-          <p className="mt-5 max-w-xs text-sm leading-7 text-resort-cream/65">
-            An eco beach resort on Saint Martin's Island, Bangladesh's only coral island.
-          </p>
+          {site.sections.footer && (
+            <p className="mt-5 max-w-xs text-sm leading-7 text-resort-cream/65">
+              {site.sections.footer}
+            </p>
+          )}
         </div>
         <div>
           <p className="font-display text-lg text-resort-cream">Explore</p>
