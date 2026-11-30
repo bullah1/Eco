@@ -16,7 +16,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { parseTaka, posError, rpc, shortDateTime, taka, usePosAction } from "@/lib/pos";
 import { useDrawerOpen } from "@/lib/pos-cash";
 import { isLow, qty, useStock, type StockItem, type StockMove } from "@/lib/pos-extras";
+import { itemValue } from "@/lib/pos-inventory";
 import { LoadState, PageTitle, Panel, SetupNotice } from "./pos-shell";
+import { PurchasesTab, StockReportTab } from "./purchases";
+
+type Tab = "items" | "purchases" | "report";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "items", label: "Items" },
+  { id: "purchases", label: "Purchases" },
+  { id: "report", label: "Report" },
+];
 
 type MoveKind = "in" | "out" | "count";
 const moveText: Record<MoveKind, { title: string; verb: string; label: string }> = {
@@ -36,6 +45,7 @@ export function StockPage() {
   const [editing, setEditing] = useState<StockItem | "new" | null>(null);
   const [moving, setMoving] = useState<{ item: StockItem; kind: MoveKind } | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [tab, setTab] = useState<Tab>("items");
 
   const items = useMemo(
     () =>
@@ -51,15 +61,17 @@ export function StockPage() {
     <>
       <PageTitle
         title="Stock & shop"
-        sub="Kitchen store and things you sell, like water and soft drinks. Items for sale show under Shop in the restaurant and come off stock when paid."
+        sub="Inventory for the kitchen store and the shop. Record purchases, sell from the POS and see what the stock is worth."
         actions={
-          <Button
-            onClick={() => setEditing("new")}
-            disabled={stock.data?.notSetUp}
-            className="h-11 gap-2 bg-pos-gold px-5 font-semibold text-pos-ocean hover:bg-pos-gold/85"
-          >
-            <Plus size={18} /> New item
-          </Button>
+          tab === "items" && (
+            <Button
+              onClick={() => setEditing("new")}
+              disabled={stock.data?.notSetUp}
+              className="h-11 gap-2 bg-pos-gold px-5 font-semibold text-pos-ocean hover:bg-pos-gold/85"
+            >
+              <Plus size={18} /> New item
+            </Button>
+          )
         }
       />
       <LoadState
@@ -70,6 +82,32 @@ export function StockPage() {
       {stock.data?.notSetUp && <SetupNotice />}
 
       {stock.data && !stock.data.notSetUp && (
+        <div
+          role="tablist"
+          aria-label="Stock sections"
+          className="mb-4 flex gap-1 border-b border-pos-line"
+        >
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`-mb-px h-11 border-b-2 px-4 text-sm font-medium ${tab === t.id ? "border-pos-ocean text-pos-ocean" : "border-transparent text-pos-muted hover:text-pos-ink"}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {stock.data && !stock.data.notSetUp && tab === "purchases" && (
+        <PurchasesTab items={stock.data.items} />
+      )}
+      {stock.data && !stock.data.notSetUp && tab === "report" && (
+        <StockReportTab items={stock.data.items} />
+      )}
+      {stock.data && !stock.data.notSetUp && tab === "items" && (
         <div className="grid gap-5">
           {low.length > 0 && (
             <p
@@ -129,6 +167,12 @@ export function StockPage() {
                       <span className="text-base font-normal text-pos-muted">{i.unit}</span>
                     </p>
                     {lowNow && <p className="text-xs font-medium text-red-700">Low. Buy more.</p>}
+                    {i.avg_cost_cents > 0 && (
+                      <p className="text-xs text-pos-muted tabular-nums">
+                        Cost {taka(Math.round(i.avg_cost_cents))} / {i.unit} · worth{" "}
+                        {taka(itemValue(i))}
+                      </p>
+                    )}
                     <div className="mt-3 grid grid-cols-3 gap-2">
                       <Button
                         variant="outline"

@@ -107,6 +107,8 @@ export type StockItem = {
   is_active: boolean;
   for_sale: boolean;
   sell_price_cents: number;
+  /** Average cost of one unit, from purchases. */
+  avg_cost_cents: number;
   updated_at: string;
 };
 export type StockMove = {
@@ -150,6 +152,7 @@ export function useStock(enabled = true) {
         ...i,
         quantity: Number(i.quantity),
         min_quantity: Number(i.min_quantity),
+        avg_cost_cents: Number(i.avg_cost_cents ?? 0),
       });
       return {
         notSetUp: false,

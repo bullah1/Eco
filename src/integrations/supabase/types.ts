@@ -255,6 +255,7 @@ export type Database = {
       }
       stock_items: {
         Row: {
+          avg_cost_cents: number
           created_at: string
           for_sale: boolean
           id: string
@@ -267,6 +268,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          avg_cost_cents?: number
           created_at?: string
           for_sale?: boolean
           id?: string
@@ -279,6 +281,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          avg_cost_cents?: number
           created_at?: string
           for_sale?: boolean
           id?: string
@@ -292,9 +295,93 @@ export type Database = {
         }
         Relationships: []
       }
+      stock_purchases: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          created_by_name: string
+          expense_id: string | null
+          id: string
+          invoice_ref: string
+          note: string
+          paid: string
+          purchase_date: string
+          purchase_no: string
+          supplier: string
+          total_cents: number
+          void_reason: string | null
+          voided_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string
+          expense_id?: string | null
+          id?: string
+          invoice_ref?: string
+          note?: string
+          paid?: string
+          purchase_date: string
+          purchase_no?: string
+          supplier?: string
+          total_cents: number
+          void_reason?: string | null
+          voided_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string
+          expense_id?: string | null
+          id?: string
+          invoice_ref?: string
+          note?: string
+          paid?: string
+          purchase_date?: string
+          purchase_no?: string
+          supplier?: string
+          total_cents?: number
+          void_reason?: string | null
+          voided_at?: string | null
+        }
+        Relationships: []
+      }
+      stock_purchase_items: {
+        Row: {
+          cost_cents: number
+          id: string
+          item_id: string
+          purchase_id: string
+          quantity: number
+        }
+        Insert: {
+          cost_cents: number
+          id?: string
+          item_id: string
+          purchase_id: string
+          quantity: number
+        }
+        Update: {
+          cost_cents?: number
+          id?: string
+          item_id?: string
+          purchase_id?: string
+          quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_purchase_items_purchase_id_fkey"
+            columns: ["purchase_id"]
+            isOneToOne: false
+            referencedRelation: "stock_purchases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stock_moves: {
         Row: {
           change: number
+          cost_cents: number
           created_at: string
           created_by: string | null
           expense_id: string | null
@@ -302,7 +389,9 @@ export type Database = {
           item_id: string
           kind: string
           note: string
+          purchase_id: string | null
           quantity_after: number
+          sale_cents: number
         }
         Insert: {
           change: number
@@ -313,10 +402,12 @@ export type Database = {
           item_id: string
           kind: string
           note?: string
+          purchase_id?: string | null
           quantity_after: number
         }
         Update: {
           change?: number
+          cost_cents?: number
           created_at?: string
           created_by?: string | null
           expense_id?: string | null
@@ -324,7 +415,9 @@ export type Database = {
           item_id?: string
           kind?: string
           note?: string
+          purchase_id?: string | null
           quantity_after?: number
+          sale_cents?: number
         }
         Relationships: []
       }
@@ -1390,6 +1483,21 @@ export type Database = {
       pos_ticket_charge_room: { Args: { p_account: string; p_ticket: string }; Returns: number }
       pos_ticket_pay: { Args: { p_method: string; p_reference: string; p_ticket: string }; Returns: number }
       pos_ticket_set_item: { Args: { p_menu_item: string; p_quantity: number; p_ticket: string }; Returns: undefined }
+      pos_stock_purchase: {
+        Args: {
+          p_date: string
+          p_from_drawer?: boolean
+          p_invoice_ref: string
+          p_lines: Json
+          p_method?: string
+          p_note: string
+          p_pay: string
+          p_reference?: string
+          p_supplier: string
+        }
+        Returns: string
+      }
+      pos_void_purchase: { Args: { p_purchase: string; p_reason: string }; Returns: undefined }
       pos_ticket_set_stock_item: { Args: { p_item: string; p_quantity: number; p_ticket: string }; Returns: undefined }
       pos_set_stock_sale: { Args: { p_for_sale: boolean; p_item: string; p_price_cents: number }; Returns: undefined }
       pos_ticket_set_note: { Args: { p_label: string; p_note: string; p_ticket: string }; Returns: undefined }
