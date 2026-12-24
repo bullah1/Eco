@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rangeDates, summarize } from "./pos-reports";
+import { pctChange, previousRange, rangeDates, summarize } from "./pos-reports";
 
 describe("rangeDates", () => {
   it("last month spans the whole previous month", () => {
@@ -54,5 +54,31 @@ describe("summarize", () => {
     expect(s.roomNights).toBe(1);
     expect(s.capacity).toBe(4);
     expect(s.occupancy).toBe(25);
+  });
+});
+
+describe("advanced report helpers", () => {
+  it("previous period is equal length", () => {
+    expect(previousRange("2026-12-18", "2026-12-25")).toEqual({
+      from: "2026-12-11",
+      to: "2026-12-18",
+    });
+  });
+  it("pct change handles zero previous", () => {
+    expect(pctChange(120, 100)).toBe(20);
+    expect(pctChange(10, 0)).toBeNull();
+  });
+  it("ADR and RevPAR use billed room revenue", () => {
+    const s = summarize({
+      from: "2026-11-01",
+      to: "2026-11-03",
+      roomCount: 2,
+      roomPayments: [],
+      restaurantPayments: [],
+      charges: [{ amount_cents: 100000, kind: "room", charge_date: "2026-11-01" }],
+      stays: [{ check_in: "2026-11-01", check_out: "2026-11-02", type: "Deluxe" }],
+    });
+    expect(s.adr).toBe(100000);
+    expect(s.revpar).toBe(25000);
   });
 });

@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { addDays, nights, resortToday } from "./pos";
 
-export type ReportRange = "today" | "7d" | "30d" | "month" | "last_month" | "year";
+export type ReportRange = "today" | "7d" | "30d" | "month" | "last_month" | "year" | "custom";
 
 /** [from, to) as YYYY-MM-DD dates in resort time. */
 export function rangeDates(
@@ -31,11 +31,24 @@ export function rangeDates(
       };
     case "year":
       return { from: `${today.slice(0, 4)}-01-01`, to: tomorrow, label: "This year" };
+    case "custom":
+      return { from: addDays(today, -6), to: tomorrow, label: "Custom" };
   }
 }
 
 /** Dhaka midnight of a date, as an ISO timestamp for created_at filters. */
 export const dhakaStart = (date: string) => new Date(`${date}T00:00:00+06:00`).toISOString();
+
+/** Equal-length period immediately before [from, to). */
+export function previousRange(from: string, to: string) {
+  const days = nights(from, to);
+  return { from: addDays(from, -days), to: from };
+}
+
+export function pctChange(current: number, previous: number): number | null {
+  if (previous === 0) return current === 0 ? 0 : null;
+  return Math.round(((current - previous) / Math.abs(previous)) * 100);
+}
 
 export type PaymentRow = { amount_cents: number; method: string; created_at: string };
 export type ChargeRow = { amount_cents: number | null; kind: string; charge_date: string };
@@ -112,6 +125,10 @@ export function summarize(input: ReportInput) {
     monthly: [...monthly.values()],
     roomNights,
     capacity,
+    roomBilled: byKind.get("room") ?? 0,
+    adr: roomNights > 0 ? Math.round((byKind.get("room") ?? 0) / roomNights) : 0,
+    revpar: capacity > 0 ? Math.round((byKind.get("room") ?? 0) / capacity) : 0,
+    avgStay: stays.length > 0 ? Math.round((roomNights / stays.length) * 10) / 10 : 0,
     occupancy: capacity > 0 ? Math.round((roomNights / capacity) * 100) : 0,
     byType: [...byType.entries()].sort((a, b) => b[1] - a[1]),
   };
@@ -172,6 +189,40 @@ export function useReportRows(from: string, to: string, light = false) {
           type: r.room_units?.room_types?.name ?? "Room",
         })),
       };
+    },
+  });
+}
+
+export type TopItem = { name: string; qty: number; revenue: number };
+
+/** Top restaurant items from closed tickets in [from, to), returns deducted. */
+export function useTopRestaurantItems(from: string, to: string) {
+  return useQuery({
+    queryKey: ["pos", "report", "top-items", from, to],
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("restaurant_tickets")
+        .select(
+          "id, closed_at, restaurant_ticket_items(name, quantity, returned_qty, unit_price_cents)",
+        )
+        .not("closed_at", "is", null)
+        .gte("closed_at", dhakaStart(from))
+        .lt("closed_at", dhakaStart(to))
+        .limit(10000);
+      if (error) throw error;
+      const map = new Map<string, TopItem>();
+      for (const t of data ?? []) {
+        for (const i of t.restaurant_ticket_items ?? []) {
+          const qty = Math.max(0, i.quantity - (i.returned_qty ?? 0));
+          if (qty === 0) continue;
+          const row = map.get(i.name) ?? { name: i.name, qty: 0, revenue: 0 };
+          row.qty += qty;
+          row.revenue += qty * i.unit_price_cents;
+          map.set(i.name, row);
+        }
+      }
+      return [...map.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 10);
     },
   });
 }
