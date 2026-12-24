@@ -27,3 +27,6 @@
 11. For POS guest profiles (ID, address, VIP / do-not-book tags, preferences and visit history),
     run `pos-guests.sql` (after `pos-customer-accounts.sql` and `pos-booking-history.sql`).
     Not applied on the current project yet; the POS shows a setup notice until it is run.
+12. For strict credit/due approval (admin-only, promised within 7 days, ৳20,000 cap unless
+    owner approved), run `pos-due-credit.sql`. Not applied on the current project yet;
+    Approve due shows a setup notice until it is run.
