@@ -37,6 +37,7 @@ import {
   type PosUnit,
 } from "@/lib/pos";
 import { isSeasonal, roomPrice, useStayQuotes } from "@/lib/stay-quote";
+import { GuestWarningBanner } from "./guest-profile";
 
 export type BookingStart = {
   checkIn?: string | undefined;
@@ -471,6 +472,7 @@ export function BookingDialog({
                 />
               </div>
             </div>
+            <GuestWarningBanner phone={phone} />
           </>
         )}
 
