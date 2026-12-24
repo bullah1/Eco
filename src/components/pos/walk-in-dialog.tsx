@@ -27,15 +27,22 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   addDays,
   nights,
+  parseTaka,
+  paymentMethods,
+  phoneKey,
   phoneOk,
   posError,
   resortToday,
   rpc,
   shortDate,
   taka,
+  useAccounts,
   usePosAction,
+  type PaymentMethod,
   type PosUnit,
 } from "@/lib/pos";
+import { useKnownCustomers } from "@/lib/pos-restaurant";
+import { useDrawerOpen } from "@/lib/pos-cash";
 import { isSeasonal, roomPrice, useStayQuotes } from "@/lib/stay-quote";
 import { GuestWarningBanner } from "./guest-profile";
 
@@ -68,6 +75,11 @@ export function BookingDialog({
   const [checkOut, setCheckOut] = useState(addDays(today, 1));
   const [picked, setPicked] = useState<Record<string, number>>({});
   const [problem, setProblem] = useState("");
+  const [advance, setAdvance] = useState("");
+  const [advanceMethod, setAdvanceMethod] = useState<PaymentMethod>("bkash");
+  const [advanceRef, setAdvanceRef] = useState("");
+  const [dirtyConfirmed, setDirtyConfirmed] = useState(false);
+  const [autoName, setAutoName] = useState("");
   // Step 1: dates and rooms. Step 2 (after Next): the guest's details.
   const [step, setStep] = useState<1 | 2>(1);
 
@@ -86,6 +98,11 @@ export function BookingDialog({
     setCheckOut(addDays(startIn, 1));
     setPicked(startUnit ? { [startUnit]: 0 } : {});
     setProblem("");
+    setAdvance("");
+    setAdvanceMethod("bkash");
+    setAdvanceRef("");
+    setDirtyConfirmed(false);
+    setAutoName("");
     setStep(1);
   }, [open, startIn, startUnit, gName, gPhone, gEmail]);
 
@@ -131,6 +148,29 @@ export function BookingDialog({
     0,
   );
   const seasonal = chosen.some((r) => isSeasonal(quotes, r.room_type_id));
+  const known = useKnownCustomers(phoneKey, open);
+  const accounts = useAccounts(open);
+  const drawer = useDrawerOpen(open);
+  const guestKey = phoneKey(phone);
+  const knownGuest =
+    guestKey.length >= 10 ? known.data?.find((c) => c.key === guestKey) : undefined;
+  const openBill =
+    guestKey.length >= 10
+      ? accounts.data?.find((a) => a.status === "open" && phoneKey(a.guest_phone) === guestKey)
+      : undefined;
+  const dirtyChosen = chosen.filter((r) => unitById.get(r.room_unit_id)?.housekeeping === "dirty");
+  const advanceCents = advance.trim() ? parseTaka(advance) : 0;
+  const advanceMethodInfo = paymentMethods.find((m) => m.id === advanceMethod)!;
+
+  useEffect(() => {
+    if (!knownGuest?.name) return;
+    if (!name.trim() || name === autoName) {
+      setName(knownGuest.name);
+      setAutoName(knownGuest.name);
+    }
+    // Only auto-fill from the mobile lookup; do not overwrite a typed name.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [knownGuest?.key]);
 
   const rooms = () =>
     chosen.map((r) => ({ unit_id: r.room_unit_id, guests: picked[r.room_unit_id] }));
@@ -163,7 +203,7 @@ export function BookingDialog({
             p_note: note.trim(),
             p_rooms: rooms(),
           }),
-        ).then(() => null),
+        ),
   );
 
   function next() {
@@ -181,15 +221,68 @@ export function BookingDialog({
     }
     if (name.trim().length < 2) return setProblem("Enter the guest's full name");
     if (!phoneOk(phone)) return setProblem("Enter a valid mobile number");
+    if (mode === "check_in" && dirtyChosen.length > 0 && !dirtyConfirmed)
+      return setProblem(
+        `Room ${dirtyChosen.map((r) => r.room_name).join(", ")} needs cleaning. Confirm below before check-in.`,
+      );
+    if (advance.trim()) {
+      if (!advanceCents || advanceCents <= 0) return setProblem("Check the advance amount");
+      if (advanceCents > total)
+        return setProblem(`Advance cannot be more than the room total of ${taka(total)}`);
+      if (advanceMethodInfo.needsRef && advanceRef.trim().length < 4)
+        return setProblem(`Enter the ${advanceMethodInfo.refLabel}`);
+      if (drawer.data === false)
+        return setProblem("Open the cash drawer first, or clear the advance amount.");
+    }
     action.mutate(mode, {
-      onSuccess: (accountId) => {
+      onSuccess: async (resultId) => {
+        let advanceProblem = "";
+        if (advanceCents && advanceCents > 0) {
+          try {
+            if (mode === "check_in" && resultId) {
+              await rpc(
+                supabase.rpc("pos_add_payment", {
+                  p_account: resultId,
+                  p_method: advanceMethod,
+                  p_amount_cents: advanceCents,
+                  p_reference: advanceRef.trim(),
+                }),
+              );
+            } else if (mode === "book" && resultId) {
+              const { data: reservation, error } = await supabase
+                .from("reservations")
+                .select("id")
+                .eq("booking_group", resultId)
+                .limit(1)
+                .maybeSingle();
+              if (error || !reservation) throw error ?? new Error("Booking not found");
+              await rpc(
+                supabase.rpc("pos_take_advance", {
+                  p_reservation: reservation.id,
+                  p_method: advanceMethod,
+                  p_amount_cents: advanceCents,
+                  p_reference: advanceRef.trim(),
+                }),
+              );
+            }
+          } catch (e) {
+            advanceProblem = posError(e);
+          }
+        }
         toast.success(
           mode === "check_in"
             ? `${name.trim()} is checked in`
             : `Booked ${name.trim()} for ${shortDate(checkIn)}`,
         );
+        if (advanceCents && advanceCents > 0 && !advanceProblem)
+          toast.success(`Advance of ${taka(advanceCents)} saved on the guest bill`);
+        if (advanceProblem)
+          toast.error(
+            `Booking saved, but the advance was not saved: ${advanceProblem}. Take it on the guest bill.`,
+          );
         onOpenChange(false);
-        if (accountId) void navigate({ to: "/pos/account/$id", params: { id: accountId } });
+        if (mode === "check_in" && resultId)
+          void navigate({ to: "/pos/account/$id", params: { id: resultId } });
       },
       onError: (e) => {
         const msg = posError(e);
@@ -345,42 +438,47 @@ export function BookingDialog({
                                   <span className="block font-medium">{r.room_name}</span>
                                   <span className="text-xs text-pos-muted">
                                     {taka(r.nightly_rate_cents)} / night · up to {r.max_guests}
-                                    {hk && hk !== "clean" && (
-                                      <span className="ml-1 text-pos-gold-deep">· not cleaned</span>
+                                    {hk === "dirty" && (
+                                      <span className="ml-1 font-semibold text-red-700">
+                                        · needs cleaning
+                                      </span>
                                     )}
                                   </span>
                                 </span>
                               </button>
                               {on && (
-                                <div className="flex items-center rounded-md border border-pos-line bg-white">
-                                  <button
-                                    type="button"
-                                    aria-label="Fewer guests"
-                                    disabled={guests <= 1}
-                                    onClick={() =>
-                                      setPicked((p) => ({ ...p, [r.room_unit_id]: guests - 1 }))
-                                    }
-                                    className="grid size-9 place-items-center disabled:opacity-30"
-                                  >
-                                    <Minus size={14} />
-                                  </button>
-                                  <span
-                                    className="w-6 text-center text-sm tabular-nums"
-                                    aria-label="Guests"
-                                  >
-                                    {guests}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    aria-label="More guests"
-                                    disabled={guests >= r.max_guests}
-                                    onClick={() =>
-                                      setPicked((p) => ({ ...p, [r.room_unit_id]: guests + 1 }))
-                                    }
-                                    className="grid size-9 place-items-center disabled:opacity-30"
-                                  >
-                                    <Plus size={14} />
-                                  </button>
+                                <div className="flex items-center gap-1">
+                                  <span className="text-xs text-pos-muted">Guests</span>
+                                  <div className="flex items-center rounded-md border border-pos-line bg-white">
+                                    <button
+                                      type="button"
+                                      aria-label="Fewer guests"
+                                      disabled={guests <= 1}
+                                      onClick={() =>
+                                        setPicked((p) => ({ ...p, [r.room_unit_id]: guests - 1 }))
+                                      }
+                                      className="grid size-9 place-items-center disabled:opacity-30"
+                                    >
+                                      <Minus size={14} />
+                                    </button>
+                                    <span
+                                      className="w-6 text-center text-sm tabular-nums"
+                                      aria-label="Guests"
+                                    >
+                                      {guests}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      aria-label="More guests"
+                                      disabled={guests >= r.max_guests}
+                                      onClick={() =>
+                                        setPicked((p) => ({ ...p, [r.room_unit_id]: guests + 1 }))
+                                      }
+                                      className="grid size-9 place-items-center disabled:opacity-30"
+                                    >
+                                      <Plus size={14} />
+                                    </button>
+                                  </div>
                                 </div>
                               )}
                             </div>
@@ -464,7 +562,7 @@ export function BookingDialog({
                 </Label>
                 <Input
                   id="wi-note"
-                  placeholder="Late arrival, advance paid by bKash, etc."
+                  placeholder="Late arrival, extra bed, etc."
                   className="h-11 text-base sm:text-sm"
                   value={note}
                   maxLength={500}
@@ -472,6 +570,91 @@ export function BookingDialog({
                 />
               </div>
             </div>
+            {(knownGuest || openBill) && (
+              <p className="rounded-lg bg-pos-teal-soft/60 p-3 text-sm text-[#1f5e5c]">
+                {knownGuest
+                  ? `Returning guest: ${knownGuest.name} · ${knownGuest.visits} visit${knownGuest.visits === 1 ? "" : "s"}. `
+                  : ""}
+                {openBill
+                  ? `Open bill ${openBill.account_no}${openBill.rooms.length ? ` · Room ${openBill.rooms.join(", ")}` : ""} · ${
+                      openBill.balance_cents > 0
+                        ? `${taka(openBill.balance_cents)} due`
+                        : openBill.balance_cents < 0
+                          ? `${taka(-openBill.balance_cents)} advance held`
+                          : "nothing due"
+                    }.`
+                  : ""}
+              </p>
+            )}
+            <div className="grid gap-3 rounded-lg border border-pos-line p-3">
+              <div>
+                <p className="text-sm font-semibold">Advance payment (optional)</p>
+                <p className="text-xs text-pos-muted">
+                  Record money taken now. It will show on the guest bill and reduce the balance.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {paymentMethods.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={advanceMethod === m.id}
+                    onClick={() => setAdvanceMethod(m.id)}
+                    className={`h-10 rounded-full border px-4 text-sm ${advanceMethod === m.id ? "border-pos-ocean bg-pos-ocean text-white" : "border-pos-line bg-white"}`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="wi-advance">Amount (৳)</Label>
+                  <Input
+                    id="wi-advance"
+                    inputMode="decimal"
+                    placeholder="0"
+                    className="h-11 text-base tabular-nums sm:text-sm"
+                    value={advance}
+                    onChange={(e) => setAdvance(e.target.value)}
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="wi-advance-ref">{advanceMethodInfo.refLabel}</Label>
+                  <Input
+                    id="wi-advance-ref"
+                    className="h-11 text-base sm:text-sm"
+                    value={advanceRef}
+                    maxLength={60}
+                    onChange={(e) => setAdvanceRef(e.target.value)}
+                  />
+                </div>
+              </div>
+              {advanceCents !== null && advanceCents > 0 && advanceCents <= total && (
+                <p className="text-sm text-pos-muted">
+                  Balance after advance:{" "}
+                  <span className="font-semibold text-pos-ink">{taka(total - advanceCents)}</span>
+                </p>
+              )}
+              {advance.trim() && drawer.data === false && (
+                <p className="text-sm text-amber-800">
+                  Cash drawer is closed. Open it in Cash before taking an advance.
+                </p>
+              )}
+            </div>
+            {arrivingToday && dirtyChosen.length > 0 && (
+              <label className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-900">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={dirtyConfirmed}
+                  onChange={(e) => setDirtyConfirmed(e.target.checked)}
+                />
+                <span>
+                  Room {dirtyChosen.map((r) => r.room_name).join(", ")} needs cleaning. I understand
+                  and still want to check the guest in.
+                </span>
+              </label>
+            )}
             <GuestWarningBanner phone={phone} />
           </>
         )}
