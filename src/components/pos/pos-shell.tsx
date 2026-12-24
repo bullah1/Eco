@@ -329,7 +329,7 @@ function Frame({ children }: { children: ReactNode }) {
     .filter((s) => s.items.length > 0);
 
   return (
-    <div className="min-h-svh bg-pos-ground font-sans text-[14px] text-pos-ink print:bg-white">
+    <div className="min-h-svh bg-pos-ground font-sans text-[15px] text-pos-ink print:bg-white">
       <div className="print:hidden">
         <Toaster position="top-center" richColors closeButton />
       </div>
@@ -357,10 +357,10 @@ function Frame({ children }: { children: ReactNode }) {
             Ctrl K
           </kbd>
         </button>
-        <nav className="grid gap-5">
+        <nav className="-mr-1 grid min-h-0 flex-1 gap-5 overflow-y-auto pr-1 [scrollbar-width:thin]">
           {sections.map((section) => (
             <div key={section.title}>
-              <p className="mb-1.5 px-3 text-[11px] text-pos-sand/55">{section.title}</p>
+              <p className="mb-1.5 px-3 text-xs font-medium text-pos-sand/60">{section.title}</p>
               <div className="grid gap-0.5">
                 {section.items.map(({ to, label, Icon, active, ...rest }) => (
                   <Link
@@ -385,7 +385,7 @@ function Frame({ children }: { children: ReactNode }) {
             </div>
           ))}
         </nav>
-        <div className="mt-auto grid gap-2 border-t border-white/12 px-2 pt-4 text-xs">
+        <div className="mt-4 grid shrink-0 gap-2 border-t border-white/12 px-2 pt-4 text-xs">
           <span className="flex items-center gap-2 text-pos-sand/75">
             {online ? <Wifi size={14} /> : <WifiOff size={14} className="text-amber-300" />}
             {online ? "Online" : "Offline: changes won't save"}
@@ -570,8 +570,10 @@ export function PageTitle({
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-3 print:hidden">
       <div className="min-w-0">
-        <h1 className="text-[22px] font-semibold leading-tight text-pos-ink">{title}</h1>
-        {sub && <p className="mt-1 text-[13px] text-pos-muted">{sub}</p>}
+        <h1 className="font-sans text-[24px] font-bold leading-tight tracking-tight text-pos-ink">
+          {title}
+        </h1>
+        {sub && <p className="mt-1 text-sm leading-relaxed text-pos-muted">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -595,7 +597,7 @@ export function Panel({
     >
       {(title || aside) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          {title && <h2 className="text-[15px] font-semibold">{title}</h2>}
+          {title && <h2 className="font-sans text-base font-bold tracking-tight">{title}</h2>}
           {aside}
         </div>
       )}

@@ -213,7 +213,7 @@ function Count({ label, value, warn }: { label: string; value: number; warn?: bo
         {label}
       </p>
       <p
-        className={`mt-1 font-display text-[28px] leading-none font-medium tabular-nums ${warn ? "text-red-700" : "text-pos-ink"}`}
+        className={`mt-1 font-sans text-[28px] font-bold tracking-tight leading-none font-medium tabular-nums ${warn ? "text-red-700" : "text-pos-ink"}`}
       >
         {value}
       </p>

@@ -31,7 +31,7 @@
 
 @theme inline {
   --font-display: "Playfair Display", Georgia, serif;
-  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -192,7 +192,7 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-family: "Manrope", sans-serif;
+    font-family: "Manrope", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
   }
 
   h1, h2, h3, h4 {

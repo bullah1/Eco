@@ -288,14 +288,14 @@ export function FrontDesk() {
                             {taka(list[0]!.unit.rate_cents)} / night · {list.length} free
                           </span>
                         </p>
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+                        <div className="flex flex-wrap gap-2">
                           {list.map((f) => (
                             <button
                               key={f.unit.id}
                               type="button"
                               onClick={() => setBooking({ checkIn: today, unitId: f.unit.id })}
                               aria-label={`Book ${f.unit.name} from today`}
-                              className="group flex min-w-0 flex-col rounded-lg border border-pos-teal/40 bg-white px-3 py-2.5 text-left transition-colors hover:border-pos-teal hover:bg-pos-teal-soft/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pos-teal"
+                              className="group flex min-w-0 basis-[calc(50%-4px)] flex-col rounded-lg border border-pos-teal/40 bg-white px-3 py-2.5 text-left transition-colors hover:border-pos-teal hover:bg-pos-teal-soft/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pos-teal sm:basis-40 sm:grow-0"
                             >
                               <span className="flex items-center justify-between gap-2">
                                 <span className="whitespace-nowrap text-[15px] font-semibold">
@@ -676,7 +676,7 @@ function Stat({
     <>
       <p className={`text-xs ${strong ? "text-pos-sand/75" : "text-pos-muted"}`}>{label}</p>
       <p
-        className={`mt-0.5 truncate text-2xl font-semibold tabular-nums ${tone === "warn" ? "text-pos-gold-deep" : ""}`}
+        className={`mt-0.5 text-[22px] font-bold leading-tight tracking-tight tabular-nums sm:text-2xl ${tone === "warn" ? "text-pos-gold-deep" : ""}`}
       >
         {value}
         {of !== undefined && (
@@ -685,7 +685,7 @@ function Stat({
       </p>
       {sub && (
         <p
-          className={`mt-0.5 truncate text-[11px] ${strong ? "text-pos-sand/75" : "text-pos-muted"}`}
+          className={`mt-1 text-xs leading-snug ${strong ? "text-pos-sand/80" : "text-pos-muted"}`}
         >
           {sub}
         </p>

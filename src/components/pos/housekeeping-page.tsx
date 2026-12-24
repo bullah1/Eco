@@ -28,9 +28,9 @@ import { LoadState, PageTitle, Panel } from "./pos-shell";
 type Filter = "todo" | "all" | "dirty" | "maintenance" | "clean";
 
 const conditions = [
-  ["clean", "Clean", Sparkles],
-  ["dirty", "Dirty", BedDouble],
-  ["maintenance", "Repair", Wrench],
+  ["clean", "Clean · পরিষ্কার", Sparkles],
+  ["dirty", "Dirty · ময়লা", BedDouble],
+  ["maintenance", "Repair · মেরামত", Wrench],
 ] as const;
 
 const conditionLook: Record<Housekeeping, string> = {
@@ -163,7 +163,7 @@ export function HousekeepingPage() {
                         <p className="truncate text-xs text-pos-muted">{tile.unit.type_name}</p>
                       </div>
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${conditionLook[h]}`}
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${conditionLook[h]}`}
                       >
                         {conditionText[h]}
                       </span>
@@ -188,14 +188,15 @@ export function HousekeepingPage() {
                             key={state}
                             type="button"
                             disabled={on || busy === tile.unit.id}
+                            aria-pressed={on}
                             onClick={() => mark(tile, state)}
-                            className={`flex h-11 items-center justify-center gap-1.5 rounded-lg border text-[13px] transition-colors disabled:cursor-default ${
+                            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-1 py-2 text-[13px] font-medium leading-tight transition-colors disabled:cursor-default ${
                               on
                                 ? "border-pos-ocean bg-pos-ocean text-white"
                                 : "border-pos-line bg-white hover:bg-pos-ground disabled:opacity-50"
                             }`}
                           >
-                            <Icon size={15} strokeWidth={1.7} /> {label}
+                            <Icon size={15} strokeWidth={1.7} /> {on ? `✓ ${label}` : label}
                           </button>
                         );
                       })}
