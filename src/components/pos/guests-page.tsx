@@ -192,7 +192,7 @@ export function GuestsPage() {
 
             {/* Desktop table */}
             {rows.length > 0 && (
-              <table className="hidden w-full border-collapse text-[13px] md:table">
+              <table className="hidden w-full border-collapse text-sm md:table">
                 <thead>
                   <tr className="text-left text-pos-muted">
                     <th className="border-b border-pos-line py-2 pr-2 font-medium">Guest</th>
@@ -354,7 +354,7 @@ function GuestProfiles({
           )}
 
           {rows.length > 0 && (
-            <table className="hidden w-full border-collapse text-[13px] md:table">
+            <table className="hidden w-full border-collapse text-sm md:table">
               <thead>
                 <tr className="text-left text-pos-muted">
                   <th className="border-b border-pos-line py-2 pr-2 font-medium">Guest</th>
@@ -464,7 +464,7 @@ function Tile({ label, value, dark }: { label: string; value: string; dark?: boo
     >
       <p className={`text-xs ${dark ? "text-white/70" : "text-pos-muted"}`}>{label}</p>
       <p
-        className={`mt-0.5 tabular-nums ${dark ? "font-display text-[26px]" : "text-2xl font-semibold"}`}
+        className={`mt-0.5 tabular-nums ${dark ? "font-sans text-[26px] font-bold tracking-tight" : "text-2xl font-semibold"}`}
       >
         {value}
       </p>

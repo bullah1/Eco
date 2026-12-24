@@ -433,7 +433,7 @@ export function AccountPage({ id }: { id: string }) {
                       ? "Advance held for the guest"
                       : "Balance"}
                 </p>
-                <p className="font-display text-[34px] leading-tight tabular-nums text-pos-ocean">
+                <p className="font-sans text-[34px] font-bold leading-tight tracking-tight tabular-nums text-pos-ocean">
                   {taka(Math.abs(totals.balance))}
                 </p>
                 {totals.balance < 0 && (

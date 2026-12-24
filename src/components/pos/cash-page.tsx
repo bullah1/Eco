@@ -202,7 +202,9 @@ function OpenShift({
           <p className="text-xs text-white/70">
             Shift {shift.shift_no} · open since {shortDateTime(shift.opened_at)}
           </p>
-          <p className="mt-0.5 font-display text-[28px] tabular-nums">{taka(totals.total)}</p>
+          <p className="mt-0.5 font-sans text-[28px] font-bold tabular-nums tracking-tight">
+            {taka(totals.total)}
+          </p>
           <p className="text-xs text-white/70">
             {totals.payments} payments · rooms {taka(totals.by_source.rooms)} · restaurant{" "}
             {taka(totals.by_source.restaurant)}
@@ -239,7 +241,7 @@ function OpenShift({
             <Line label="Cash taken out" value={`− ${taka(totals.cash_out)}`} />
             <div className="mt-1 flex items-baseline justify-between rounded-lg bg-pos-sand px-4 py-3">
               <dt className="font-medium">Should be in the drawer</dt>
-              <dd className="font-display text-[30px] tabular-nums text-pos-ocean">
+              <dd className="font-sans text-[30px] font-bold tabular-nums tracking-tight text-pos-ocean">
                 {taka(totals.expected_cash)}
               </dd>
             </div>

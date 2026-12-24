@@ -109,7 +109,7 @@ export function OverviewPage() {
     <>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[28px] font-medium leading-tight text-pos-ink">
+          <h1 className="font-sans text-[28px] font-bold leading-tight tracking-tight text-pos-ink">
             {greeting(hour)}, Santa Monica
           </h1>
           <p className="mt-1 text-sm text-pos-muted">
@@ -365,11 +365,11 @@ function Kpi({
 }) {
   const body = (
     <>
-      <p className="text-[11px] font-medium tracking-[0.08em] text-pos-muted uppercase">{label}</p>
-      <p className="mt-2 font-display text-[30px] leading-none font-medium tabular-nums text-pos-ink">
+      <p className="text-xs font-semibold tracking-[0.06em] text-pos-muted uppercase">{label}</p>
+      <p className="mt-2 font-sans text-[30px] font-bold leading-none tracking-tight tabular-nums text-pos-ink">
         {value}
       </p>
-      <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-xs text-pos-muted">
+      <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[13px] leading-snug text-pos-muted">
         {delta && delta.dir !== "flat" && (
           <span
             className={`flex items-center gap-0.5 font-medium ${delta.dir === "up" ? "text-emerald-700" : "text-red-700"}`}
@@ -378,7 +378,7 @@ function Kpi({
             {delta.text}
           </span>
         )}
-        <span className="truncate">{note}</span>
+        <span>{note}</span>
       </p>
     </>
   );

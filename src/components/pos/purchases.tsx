@@ -442,7 +442,7 @@ function PurchaseDialog({
             </Button>
             <p className="text-sm">
               Total{" "}
-              <span className="font-display text-2xl tabular-nums text-pos-ocean">
+              <span className="font-sans text-2xl font-bold tabular-nums tracking-tight text-pos-ocean">
                 {taka(total)}
               </span>
             </p>

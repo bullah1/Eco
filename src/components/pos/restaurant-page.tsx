@@ -471,7 +471,7 @@ export function RestaurantPage() {
                   <Undo2 size={15} /> Return
                 </Button>
               )}
-              <label className="flex items-center gap-2 text-xs text-pos-muted">
+              <label className="flex items-center gap-2 text-[13px] text-pos-muted">
                 <input
                   type="checkbox"
                   checked={autoPrint}
@@ -541,7 +541,7 @@ export function RestaurantPage() {
                     <input
                       ref={searchRef}
                       aria-label="Search items"
-                      placeholder="Search or scan (F2)"
+                      placeholder="Search items"
                       className="min-w-0 flex-1 bg-transparent text-base text-pos-ink outline-none sm:text-sm"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
@@ -690,16 +690,14 @@ export function RestaurantPage() {
                           type="button"
                           disabled={!sel}
                           onClick={() => setQty(m, qty + 1)}
-                          className={`relative flex min-h-[78px] flex-col justify-between rounded-lg border p-2.5 text-left transition-colors disabled:opacity-50 ${
+                          className={`relative flex min-h-[68px] flex-col justify-between gap-2 rounded-lg border p-3 text-left transition-colors disabled:opacity-50 ${
                             qty > 0
                               ? "border-pos-ocean bg-pos-teal-soft/50"
                               : "border-pos-line bg-white hover:bg-pos-ground"
                           }`}
                         >
-                          <span className="pr-6 text-[13px] font-medium leading-snug">
-                            {m.name}
-                          </span>
-                          <span className="mt-1 text-[13px] font-semibold tabular-nums text-pos-ocean">
+                          <span className="pr-6 text-sm font-semibold leading-snug">{m.name}</span>
+                          <span className="text-sm font-bold tabular-nums text-pos-ocean">
                             {taka(m.price_cents)}
                             {m.stock && (
                               <span
@@ -969,7 +967,7 @@ export function RestaurantPage() {
                       </div>
                       <p className="mt-1 flex items-baseline justify-between">
                         <span className="text-sm text-pos-muted">Total</span>
-                        <span className="font-display text-[30px] leading-tight tabular-nums text-pos-ocean">
+                        <span className="font-sans text-[30px] font-bold leading-tight tracking-tight tabular-nums text-pos-ocean">
                           {taka(total)}
                         </span>
                       </p>
