@@ -32,7 +32,12 @@ import {
 } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  accountState,
+  accountStateLabel,
   buildBoard,
+  dueRank,
+  phoneKey,
+  stayDayLabel,
   groupArrivals,
   nights,
   posError,
@@ -49,6 +54,7 @@ import {
   type TileState,
 } from "@/lib/pos";
 import { useReportRows } from "@/lib/pos-reports";
+import { ticketDue, useRestaurant } from "@/lib/pos-restaurant";
 import { buildDesk, type Stay } from "@/lib/pos-desk";
 import { isLow, qty, usePendingDiscounts, useStock } from "@/lib/pos-extras";
 import { LoadState, PageTitle, Panel, usePos } from "./pos-shell";
@@ -101,9 +107,23 @@ export function FrontDesk() {
     (s, p) => s + p.amount_cents,
     0,
   );
+  const restaurant = useRestaurant();
   const owing = (accounts.data ?? [])
     .filter((a) => a.status === "open" && a.balance_cents > 0)
-    .sort((a, b) => b.balance_cents - a.balance_cents);
+    .sort(
+      (a, b) =>
+        dueRank(a, today || "9999-12-31") - dueRank(b, today || "9999-12-31") ||
+        (a.check_out ?? "9999-12-31").localeCompare(b.check_out ?? "9999-12-31") ||
+        b.balance_cents - a.balance_cents,
+    );
+  const accountById = new Map((accounts.data ?? []).map((a) => [a.id, a]));
+  const openTicketsFor = (phone: string) => {
+    const key = phoneKey(phone);
+    if (key.length < 10) return [];
+    return (restaurant.data?.tickets ?? []).filter(
+      (t) => t.status === "open" && phoneKey(t.guest_phone) === key,
+    );
+  };
   const owedTotal = owing.reduce((s, a) => s + a.balance_cents, 0);
   const { isAdmin } = usePos();
   const stock = useStock();
@@ -334,20 +354,49 @@ export function FrontDesk() {
                 ) : (
                   <ul className="divide-y divide-pos-line">
                     {desk.leaving.map((s) => (
-                      <StayRow key={s.reservation.id} stay={s} today={today} leaving />
+                      <StayRow
+                        key={s.reservation.id}
+                        stay={s}
+                        today={today}
+                        leaving
+                        balance={
+                          s.reservation.account_id
+                            ? accountById.get(s.reservation.account_id)?.balance_cents
+                            : undefined
+                        }
+                        openOrders={openTicketsFor(s.reservation.guest_phone).length}
+                        openOrderTotal={openTicketsFor(s.reservation.guest_phone).reduce(
+                          (sum, t) => sum + ticketDue(t.items, t.discount_cents),
+                          0,
+                        )}
+                      />
                     ))}
                   </ul>
                 )}
               </Panel>
 
               {/* 3. Staying */}
-              <Panel title={`Staying now · ${desk.staying.length}`}>
+              <Panel title={`In house · ${desk.staying.length}`}>
                 {desk.staying.length === 0 ? (
                   <p className="text-sm text-pos-muted">No one else is staying tonight.</p>
                 ) : (
                   <ul className="divide-y divide-pos-line">
                     {desk.staying.map((s) => (
-                      <StayRow key={s.reservation.id} stay={s} today={today} />
+                      <StayRow
+                        key={s.reservation.id}
+                        stay={s}
+                        today={today}
+                        balance={
+                          s.reservation.account_id
+                            ? accountById.get(s.reservation.account_id)?.balance_cents
+                            : undefined
+                        }
+                        openOrders={openTicketsFor(s.reservation.guest_phone).length}
+                        openOrderTotal={openTicketsFor(s.reservation.guest_phone).reduce(
+                          (sum, t) => sum + ticketDue(t.items, t.discount_cents),
+                          0,
+                        )}
+                      />
                     ))}
                   </ul>
                 )}
@@ -523,7 +572,7 @@ export function FrontDesk() {
 
               {owing.length > 0 && (
                 <Panel
-                  title="Money still due"
+                  title="Money due queue"
                   aside={
                     <span className="text-xs font-medium tabular-nums text-pos-gold-deep">
                       {taka(owedTotal)}
@@ -542,8 +591,11 @@ export function FrontDesk() {
                             <span className="block truncate font-medium">
                               {a.guest_name || "Guest"}
                             </span>
-                            <span className="text-xs text-pos-muted">
-                              {a.rooms.length > 0 ? a.rooms.join(", ") : a.account_no}
+                            <span className="block text-xs text-pos-muted">
+                              {accountStateLabel[accountState(a, today)]}
+                              {a.rooms.length > 0 ? ` · Room ${a.rooms.join(", ")}` : ""}
+                              {stayDayLabel(a, today) ? ` · ${stayDayLabel(a, today)}` : ""}
+                              {a.check_out ? ` · leaves ${shortDate(a.check_out)}` : ""}
                             </span>
                           </span>
                           <span className="shrink-0 font-medium tabular-nums">
@@ -607,7 +659,21 @@ export function FrontDesk() {
   );
 }
 
-function StayRow({ stay, today, leaving }: { stay: Stay; today: string; leaving?: boolean }) {
+function StayRow({
+  stay,
+  today,
+  leaving,
+  balance,
+  openOrders = 0,
+  openOrderTotal = 0,
+}: {
+  stay: Stay;
+  today: string;
+  leaving?: boolean;
+  balance?: number | undefined;
+  openOrders?: number;
+  openOrderTotal?: number;
+}) {
   const r = stay.reservation;
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5">
@@ -615,10 +681,18 @@ function StayRow({ stay, today, leaving }: { stay: Stay; today: string; leaving?
       <span className="min-w-0 flex-1 basis-40">
         <span className="block truncate font-medium">{r.guest_name || "Guest"}</span>
         <span className="block text-xs text-pos-muted">
-          {shortDate(r.check_in)} – {shortDate(r.check_out)} ·{" "}
+          {stayDayLabel(r, today)} · {shortDate(r.check_in)} – {shortDate(r.check_out)} ·{" "}
           {leaving
             ? "leaves today"
             : `${stay.nightsLeft} ${stay.nightsLeft === 1 ? "night" : "nights"} left`}
+          {balance !== undefined &&
+            (balance > 0
+              ? ` · ${taka(balance)} due`
+              : balance < 0
+                ? ` · ${taka(-balance)} advance held`
+                : " · nothing due")}
+          {openOrders > 0 &&
+            ` · ${openOrders} open food order${openOrders === 1 ? "" : "s"} (${taka(openOrderTotal)})`}
         </span>
         {stay.extended > 0 && (
           <span className="mt-1 inline-block rounded-full bg-[#f3e6cf] px-2 py-0.5 text-[11px] text-[#4d3a17]">

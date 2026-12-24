@@ -11,7 +11,19 @@ import {
   type GuestProfileStart,
 } from "./guest-profile";
 
-import { phoneKey, shortDate, taka, useAccounts, type AccountRow } from "@/lib/pos";
+import {
+  accountState,
+  accountStateLabel,
+  dueRank,
+  phoneKey,
+  resortToday,
+  shortDate,
+  stayDayLabel,
+  taka,
+  useAccounts,
+  type AccountRow,
+  type AccountState,
+} from "@/lib/pos";
 import { useGuestDirectory, type GuestDirectoryRow } from "@/lib/pos-guests";
 import { LoadState, PageTitle } from "./pos-shell";
 
@@ -25,6 +37,8 @@ export function GuestsPage() {
   const [adding, setAdding] = useState(false);
   const [profileStart, setProfileStart] = useState<GuestProfileStart | undefined>(undefined);
   const [editingProfile, setEditingProfile] = useState(false);
+  const [stateFilter, setStateFilter] = useState<AccountState | "all">("all");
+  const today = resortToday();
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedSearch(search), 300);
@@ -63,16 +77,26 @@ export function GuestsPage() {
         : tab === "balance"
           ? all.filter((a) => a.status === "open" && a.balance_cents > 0)
           : all.filter((a) => a.status === "closed");
+    const byState =
+      stateFilter === "all" || tab === "left"
+        ? base
+        : base.filter((a) => accountState(a, today) === stateFilter);
+    const sorted = [...byState].sort(
+      (a, b) =>
+        dueRank(a, today) - dueRank(b, today) ||
+        (a.check_out ?? "9999-12-31").localeCompare(b.check_out ?? "9999-12-31") ||
+        b.balance_cents - a.balance_cents,
+    );
     const s = search.trim().toLowerCase();
-    if (!s) return base;
-    return base.filter(
+    if (!s) return sorted;
+    return sorted.filter(
       (a) =>
         a.guest_name.toLowerCase().includes(s) ||
         a.guest_phone.replace(/\s/g, "").includes(s.replace(/\s/g, "")) ||
         a.account_no.toLowerCase().includes(s) ||
         a.rooms.some((r) => r.toLowerCase().includes(s)),
     );
-  }, [all, tab, search]);
+  }, [all, tab, search, stateFilter, today]);
 
   const sum = (f: (a: AccountRow) => number) => staying.reduce((s, a) => s + f(a), 0);
 
@@ -135,7 +159,7 @@ export function GuestsPage() {
             {(
               [
                 ["staying", `Open bills · ${counts.staying}`],
-                ["balance", `Owes money · ${counts.balance}`],
+                ["balance", `Due queue · ${counts.balance}`],
                 ["left", `Closed · ${counts.left}`],
                 ["profiles", `Guest profiles · ${counts.profiles}`],
               ] as [Tab, string][]
@@ -165,6 +189,32 @@ export function GuestsPage() {
             />
           </label>
         </div>
+
+        {tab !== "profiles" && tab !== "left" && (
+          <div className="flex flex-wrap gap-1.5 border-b border-pos-line px-3 py-2.5 sm:px-4">
+            {(
+              [
+                ["all", "All"],
+                ["leaving_today", "Leaving today"],
+                ["overdue_departure", "Overdue departure"],
+                ["in_house", "In house"],
+                ["arriving", "Arriving"],
+                ["due_after_leaving", "Due after leaving"],
+                ["advance_held", "Advance held"],
+              ] as [AccountState | "all", string][]
+            ).map(([state, label]) => (
+              <button
+                key={state}
+                type="button"
+                aria-pressed={stateFilter === state}
+                onClick={() => setStateFilter(state)}
+                className={`h-8 rounded-full px-3 text-xs font-medium ${stateFilter === state ? "bg-pos-teal text-white" : "border border-pos-line hover:bg-pos-ground"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {tab === "profiles" ? (
           <GuestProfiles
@@ -233,6 +283,16 @@ export function GuestsPage() {
                         <span className="block text-xs text-pos-muted">
                           {a.guest_phone} · {a.account_no}
                         </span>
+                        <span className="mt-1 inline-block rounded-full bg-pos-ground px-2 py-0.5 text-[11px] font-medium text-pos-ocean">
+                          {accountStateLabel[accountState(a, today)]}
+                          {accountState(a, today) === "leaving_today" && a.balance_cents > 0
+                            ? " · collect before check-out"
+                            : accountState(a, today) === "due_after_leaving"
+                              ? " · follow up"
+                              : accountState(a, today) === "advance_held"
+                                ? " · apply or refund"
+                                : ""}
+                        </span>
                       </td>
                       <td className="border-b border-pos-line/70 px-2 py-2.5 font-medium">
                         {a.rooms.length ? (
@@ -245,6 +305,11 @@ export function GuestsPage() {
                         {a.check_in && a.check_out
                           ? `${shortDate(a.check_in)}–${shortDate(a.check_out)}`
                           : ""}
+                        {stayDayLabel(a, today) && (
+                          <span className="block text-xs font-medium text-pos-ink">
+                            {stayDayLabel(a, today)}
+                          </span>
+                        )}
                       </td>
                       <Money v={a.room_cents} />
                       <Money v={a.food_cents} />
@@ -288,6 +353,10 @@ export function GuestsPage() {
                         {a.rooms.length
                           ? `${a.rooms.join(", ")}${a.check_in && a.check_out ? ` · ${shortDate(a.check_in)}–${shortDate(a.check_out)}` : ""}`
                           : a.guest_phone || "No room"}
+                        {stayDayLabel(a, today) ? ` · ${stayDayLabel(a, today)}` : ""}
+                      </span>
+                      <span className="mt-1 inline-block rounded-full bg-pos-ground px-2 py-0.5 text-[11px] font-medium text-pos-ocean">
+                        {accountStateLabel[accountState(a, today)]}
                       </span>
                     </span>
                     <span className="text-right">

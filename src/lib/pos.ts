@@ -344,6 +344,7 @@ export type AccountRow = {
   rooms: string[];
   check_in: string | null;
   check_out: string | null;
+  stay_statuses: string[];
   room_cents: number;
   food_cents: number;
   service_cents: number;
@@ -371,7 +372,7 @@ export function useAccounts(enabled = true) {
         supabase.from("stay_account_totals").select("*").in("account_id", ids),
         supabase
           .from("reservations")
-          .select("account_id, check_in, check_out, room_units(name)")
+          .select("account_id, check_in, check_out, stay_status, status, room_units(name)")
           .in("account_id", ids),
       ]);
       if (totRes.error) throw totRes.error;
@@ -395,6 +396,9 @@ export function useAccounts(enabled = true) {
             (m, r) => (!m || r.check_out > m ? r.check_out : m),
             null,
           ),
+          stay_statuses: [
+            ...new Set(res.filter((r) => r.status !== "cancelled").map((r) => r.stay_status)),
+          ],
           room_cents: t?.room_cents ?? 0,
           food_cents: t?.food_cents ?? 0,
           service_cents: t?.service_cents ?? 0,
@@ -404,6 +408,78 @@ export function useAccounts(enabled = true) {
       });
     },
   });
+}
+
+export type AccountState =
+  | "arriving"
+  | "in_house"
+  | "leaving_today"
+  | "overdue_departure"
+  | "due_after_leaving"
+  | "advance_held"
+  | "open"
+  | "closed";
+
+export const accountStateLabel: Record<AccountState, string> = {
+  arriving: "Arriving",
+  in_house: "In house",
+  leaving_today: "Leaving today",
+  overdue_departure: "Overdue departure",
+  due_after_leaving: "Due after leaving",
+  advance_held: "Advance held",
+  open: "Open bill",
+  closed: "Closed",
+};
+
+/** Operational state of a guest bill, for Today and due queues. */
+export function accountState(
+  row: Pick<AccountRow, "status" | "balance_cents" | "check_out" | "stay_statuses">,
+  today: string,
+): AccountState {
+  if (row.status === "closed") return "closed";
+  const inHouse = row.stay_statuses.includes("in_house");
+  if (inHouse && row.check_out && row.check_out < today) return "overdue_departure";
+  if (inHouse && row.check_out === today) return "leaving_today";
+  if (inHouse) return "in_house";
+  if (row.stay_statuses.includes("expected")) return "arriving";
+  if (row.balance_cents > 0) return "due_after_leaving";
+  if (row.balance_cents < 0) return "advance_held";
+  return "open";
+}
+
+/** "Day 3 of 5" for a stay, or nights stayed when departure is today/past. */
+export function stayDayLabel(
+  row: Pick<AccountRow, "check_in" | "check_out">,
+  today: string,
+): string | null {
+  if (!row.check_in || !row.check_out) return null;
+  const total = nights(row.check_in, row.check_out);
+  if (total <= 0) return null;
+  if (today < row.check_in) return `${total} night${total === 1 ? "" : "s"}`;
+  const day = Math.min(total, nights(row.check_in, today) + 1);
+  return `Day ${day} of ${total}`;
+}
+
+/** Lower is more urgent: settle departures first, then old due, then in-house. */
+export function dueRank(
+  row: Pick<
+    AccountRow,
+    "status" | "balance_cents" | "check_in" | "check_out" | "stay_statuses" | "opened_at"
+  >,
+  today: string,
+): number {
+  const state = accountState(row, today);
+  const base: Record<AccountState, number> = {
+    overdue_departure: 0,
+    leaving_today: 1,
+    due_after_leaving: 2,
+    in_house: 3,
+    arriving: 4,
+    advance_held: 5,
+    open: 6,
+    closed: 7,
+  };
+  return base[state];
 }
 
 export type ChargeLine = {

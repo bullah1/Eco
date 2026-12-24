@@ -519,15 +519,65 @@ export function AccountPage({ id }: { id: string }) {
                   <BedDouble size={16} /> {rooms.length ? "Add another room" : "Give a room"}
                 </Button>
                 <div className="mt-4 border-t border-pos-line pt-4">
-                  {blockers.length > 0 ? (
-                    <p className="mb-2 text-xs text-pos-muted">
-                      {rooms.length ? "Before check-out" : "Before closing"}: {blockers.join(" · ")}
-                    </p>
-                  ) : (
-                    <p className="mb-2 flex items-center gap-1.5 text-xs text-pos-teal">
-                      <CircleCheck size={14} /> All paid. Ready to{" "}
-                      {rooms.length ? "check out" : "close the bill"}
-                    </p>
+                  <p className="mb-2 text-sm font-semibold">
+                    {rooms.length ? "Departure checklist" : "Closing checklist"}
+                  </p>
+                  <ul className="mb-3 grid gap-1.5 text-sm">
+                    {[
+                      {
+                        ok: pendingOrders.length === 0,
+                        label:
+                          pendingOrders.length === 0
+                            ? "Website orders are on the bill"
+                            : `${pendingOrders.length} website order${pendingOrders.length > 1 ? "s" : ""} not on the bill`,
+                      },
+                      {
+                        ok: openTickets.length === 0,
+                        label:
+                          openTickets.length === 0
+                            ? "No open restaurant orders"
+                            : `${openTickets.length} restaurant order${openTickets.length > 1 ? "s" : ""} still open (${taka(openTicketTotal)})`,
+                      },
+                      {
+                        ok: unsentTicketItems === 0,
+                        label:
+                          unsentTicketItems === 0
+                            ? "Kitchen items are sent"
+                            : `${unsentTicketItems} food item${unsentTicketItems > 1 ? "s" : ""} not sent to the kitchen`,
+                      },
+                      {
+                        ok: !leavingEarly,
+                        label: leavingEarly
+                          ? "Stay runs past today"
+                          : "Departure date is today or past",
+                      },
+                      {
+                        ok: totals.balance <= 0,
+                        label:
+                          totals.balance > 0
+                            ? `${taka(totals.balance)} still to pay`
+                            : totals.balance < 0
+                              ? `${taka(-totals.balance)} advance held`
+                              : "Bill is paid in full",
+                      },
+                    ].map((item) => (
+                      <li
+                        key={item.label}
+                        className={`flex items-start gap-2 ${item.ok ? "text-pos-teal" : "text-red-800"}`}
+                      >
+                        <CircleCheck size={16} className="mt-0.5 shrink-0" />
+                        <span>{item.label}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {blockers.length === 0 && (
+                    <Button
+                      variant="outline"
+                      className="mb-2 h-11 w-full gap-2"
+                      onClick={() => window.print()}
+                    >
+                      <Printer size={16} /> Print final bill
+                    </Button>
                   )}
                   <Button
                     onClick={() => setConfirmOut(true)}

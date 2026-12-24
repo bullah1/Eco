@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  accountState,
   addDays,
+  dueRank,
+  stayDayLabel,
   buildBoard,
   changeDue,
   groupArrivals,
@@ -163,5 +166,34 @@ describe("mobile numbers", () => {
     expect(phoneKey("8801712345678")).toBe("01712345678");
     expect(phoneKey("01712 345678")).toBe("01712345678");
     expect(phoneKey("1712345678")).toBe("01712345678");
+  });
+});
+
+describe("account state and due queue", () => {
+  const today = "2026-12-24";
+  const row = (extra: Record<string, unknown> = {}) => ({
+    status: "open" as const,
+    balance_cents: 100000,
+    check_in: "2026-12-22",
+    check_out: "2026-12-26",
+    stay_statuses: ["in_house"],
+    opened_at: "2026-12-22T00:00:00Z",
+    ...extra,
+  });
+  it("classifies in-house, leaving and overdue guests", () => {
+    expect(accountState(row(), today)).toBe("in_house");
+    expect(accountState(row({ check_out: today }), today)).toBe("leaving_today");
+    expect(accountState(row({ check_out: "2026-12-23" }), today)).toBe("overdue_departure");
+    expect(accountState(row({ stay_statuses: ["expected"] }), today)).toBe("arriving");
+    expect(accountState(row({ stay_statuses: ["checked_out"] }), today)).toBe("due_after_leaving");
+    expect(accountState(row({ stay_statuses: [], balance_cents: -50000 }), today)).toBe(
+      "advance_held",
+    );
+  });
+  it("shows stay day and sorts departures before old due", () => {
+    expect(stayDayLabel(row(), today)).toBe("Day 3 of 4");
+    expect(dueRank(row({ check_out: today }), today)).toBeLessThan(
+      dueRank(row({ stay_statuses: ["checked_out"] }), today),
+    );
   });
 });
