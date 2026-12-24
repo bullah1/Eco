@@ -458,8 +458,8 @@ export function RestaurantPage() {
     <>
       <div className="print:hidden">
         <PageTitle
-          title="POS"
-          sub="Food, drinks, shop items and services in one bill. Add the customer's mobile number to put it on their bill."
+          title="Restaurant POS · বিক্রি"
+          sub="Tap an item to add it. Add a mobile number to put the sale on a guest bill. · আইটেমে চাপ দিন, মোবাইল নম্বর দিলে অতিথির বিলে যাবে।"
           actions={
             <div className="flex flex-wrap items-center gap-3">
               {isAdmin && (
@@ -502,7 +502,7 @@ export function RestaurantPage() {
                 onClick={newSale}
                 className={`h-10 shrink-0 gap-1.5 px-4 font-semibold ${sel?.kind === "new" ? "bg-pos-ocean text-white hover:bg-pos-ocean/90" : "border border-pos-ocean bg-white text-pos-ocean hover:bg-pos-ground"}`}
               >
-                <Plus size={16} /> New sale
+                <Plus size={16} /> New sale · নতুন বিক্রি
               </Button>
               {tickets.length === 0 ? (
                 <span className="shrink-0 text-xs text-pos-muted">No open sales</span>
@@ -541,7 +541,7 @@ export function RestaurantPage() {
                     <input
                       ref={searchRef}
                       aria-label="Search items"
-                      placeholder="Search items"
+                      placeholder="Search item · খাবার খুঁজুন"
                       className="min-w-0 flex-1 bg-transparent text-base text-pos-ink outline-none sm:text-sm"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
@@ -575,7 +575,7 @@ export function RestaurantPage() {
                           }
                         }}
                       />
-                      Hide out of stock
+                      Hide out · শেষ লুকান
                     </label>
                     <div
                       className="flex rounded-lg border border-pos-line p-0.5"
@@ -622,9 +622,9 @@ export function RestaurantPage() {
                       role="tab"
                       aria-selected={category === c}
                       onClick={() => setCategory(c)}
-                      className={`h-9 shrink-0 rounded-full px-3.5 text-[13px] ${category === c ? "bg-pos-ocean text-white" : "border border-pos-line hover:bg-pos-ground"}`}
+                      className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-medium ${category === c ? "bg-pos-ocean text-white" : "border border-pos-line hover:bg-pos-ground"}`}
                     >
-                      {c ?? "All"}
+                      {c ?? "All · সব"}
                     </button>
                   ))}
                 </div>
@@ -999,7 +999,7 @@ export function RestaurantPage() {
                           disabled={!ticket || subtotal <= 0}
                           className="h-12 gap-1.5 bg-pos-ocean font-semibold text-white hover:bg-pos-ocean/90"
                         >
-                          <Wallet size={16} /> Pay now (F9)
+                          <Wallet size={16} /> Pay now · পেমেন্ট নিন (F9)
                         </Button>
                         <Button
                           onClick={() =>
@@ -1011,7 +1011,7 @@ export function RestaurantPage() {
                           disabled={!ticket || subtotal <= 0}
                           className="h-12 gap-1.5 bg-pos-gold font-semibold text-pos-ocean hover:bg-pos-gold/85"
                         >
-                          <UserRound size={16} /> To customer bill
+                          <UserRound size={16} /> To guest bill · অতিথির বিলে
                         </Button>
                       </div>
                     </div>

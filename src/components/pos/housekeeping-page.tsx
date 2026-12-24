@@ -105,8 +105,8 @@ export function HousekeepingPage() {
   return (
     <>
       <PageTitle
-        title="Housekeeping"
-        sub="Tap a button to update a room. Dirty rooms with a guest arriving are listed first."
+        title="Housekeeping · রুম পরিষ্কার"
+        sub="Tap Clean, Dirty or Repair to update a room. · রুমের অবস্থা বদলাতে বাটনে চাপ দিন।"
       />
       <LoadState
         isLoading={board.isLoading}

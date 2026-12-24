@@ -172,7 +172,8 @@ function Frame({ children }: { children: ReactNode }) {
       section: "Front office",
       to: "/pos/overview",
       label: "Overview",
-      short: "Home",
+      bn: "সারাংশ",
+      short: "Home · হোম",
       Icon: LayoutDashboard,
       active: pathname.startsWith("/pos/overview"),
     },
@@ -180,14 +181,17 @@ function Frame({ children }: { children: ReactNode }) {
       section: "Front office",
       to: "/pos",
       label: "Front desk",
-      short: "Desk",
+      bn: "ফ্রন্ট ডেস্ক",
+      short: "Desk · ডেস্ক",
       Icon: LayoutGrid,
       active: pathname === "/pos" || pathname === "/pos/",
     },
     {
       section: "Front office",
       to: "/pos/restaurant",
-      label: "POS",
+      label: "Restaurant POS",
+      bn: "বিক্রি",
+      short: "Sale · বিক্রি",
       Icon: ShoppingCart,
       active: pathname.startsWith("/pos/restaurant"),
     },
@@ -195,7 +199,8 @@ function Frame({ children }: { children: ReactNode }) {
       section: "Front office",
       to: "/pos/bookings",
       label: "Booking history",
-      short: "Bookings",
+      bn: "বুকিং ইতিহাস",
+      short: "Bookings · বুকিং",
       Icon: History,
       active: pathname.startsWith("/pos/bookings"),
     },
@@ -203,6 +208,8 @@ function Frame({ children }: { children: ReactNode }) {
       section: "Front office",
       to: "/pos/guests",
       label: "Customers",
+      bn: "অতিথি",
+      short: "Guests · অতিথি",
       Icon: Users,
       active: pathname.startsWith("/pos/guests") || pathname.startsWith("/pos/account"),
       badge: pendingDiscounts,
@@ -211,7 +218,8 @@ function Frame({ children }: { children: ReactNode }) {
       section: "Front office",
       to: "/pos/housekeeping",
       label: "Housekeeping",
-      short: "Rooms",
+      bn: "রুম পরিষ্কার",
+      short: "Rooms · রুম",
       Icon: BedDouble,
       active: pathname.startsWith("/pos/housekeeping"),
     },
@@ -219,6 +227,7 @@ function Frame({ children }: { children: ReactNode }) {
       section: "Front office",
       to: "/pos/tasks",
       label: "Tasks",
+      bn: "কাজ",
       Icon: ListChecks,
       active: pathname.startsWith("/pos/tasks"),
     },
@@ -226,6 +235,7 @@ function Frame({ children }: { children: ReactNode }) {
       section: "Kitchen & stock",
       to: "/pos/kitchen",
       label: "Kitchen",
+      bn: "রান্নাঘর",
       Icon: ChefHat,
       active: pathname.startsWith("/pos/kitchen"),
     },
@@ -233,7 +243,8 @@ function Frame({ children }: { children: ReactNode }) {
       section: "Kitchen & stock",
       to: "/pos/stock",
       label: "Stock & shop",
-      short: "Stock",
+      bn: "স্টক ও দোকান",
+      short: "Stock · স্টক",
       Icon: Package,
       active: pathname.startsWith("/pos/stock"),
       badge: lowStock,
@@ -242,6 +253,7 @@ function Frame({ children }: { children: ReactNode }) {
       section: "Money",
       to: "/pos/cash",
       label: "Cash",
+      bn: "ক্যাশ",
       Icon: Wallet,
       active: pathname.startsWith("/pos/cash"),
     },
@@ -249,7 +261,8 @@ function Frame({ children }: { children: ReactNode }) {
       section: "Money",
       to: "/pos/payments",
       label: "Payments received",
-      short: "Payments",
+      bn: "পেমেন্ট",
+      short: "Payments · পেমেন্ট",
       Icon: HandCoins,
       active: pathname.startsWith("/pos/payments"),
     },
@@ -257,6 +270,7 @@ function Frame({ children }: { children: ReactNode }) {
       section: "Money",
       to: "/pos/expenses",
       label: "Expenses",
+      bn: "খরচ",
       Icon: Receipt,
       active: pathname.startsWith("/pos/expenses"),
     },
@@ -264,6 +278,7 @@ function Frame({ children }: { children: ReactNode }) {
       section: "Money",
       to: "/pos/reports",
       label: "Reports",
+      bn: "রিপোর্ট",
       Icon: BarChart3,
       active: pathname.startsWith("/pos/reports"),
     },
@@ -271,7 +286,8 @@ function Frame({ children }: { children: ReactNode }) {
       section: "Front office",
       to: "/pos/tickets",
       label: "Tickets",
-      short: "Tickets",
+      bn: "টিকিট",
+      short: "Tickets · টিকিট",
       Icon: Ticket,
       active: pathname.startsWith("/pos/tickets"),
       badge: newTickets,
@@ -280,7 +296,8 @@ function Frame({ children }: { children: ReactNode }) {
       section: "Front office",
       to: "/pos/orders",
       label: "Website orders",
-      short: "Orders",
+      bn: "ওয়েবসাইট অর্ডার",
+      short: "Orders · অর্ডার",
       Icon: ShoppingBag,
       active: pathname.startsWith("/pos/orders"),
       badge: waiting,
@@ -291,7 +308,8 @@ function Frame({ children }: { children: ReactNode }) {
             section: "Settings",
             to: "/pos/website",
             label: "Website",
-            short: "Website",
+            bn: "ওয়েবসাইট",
+            short: "Website · ওয়েব",
             Icon: Globe,
             active: pathname.startsWith("/pos/website"),
           },
@@ -299,7 +317,8 @@ function Frame({ children }: { children: ReactNode }) {
             section: "Settings",
             to: "/pos/prices",
             label: "Room prices",
-            short: "Prices",
+            bn: "রুমের দাম",
+            short: "Prices · দাম",
             Icon: BadgePercent,
             active: pathname.startsWith("/pos/prices"),
           },
@@ -307,6 +326,7 @@ function Frame({ children }: { children: ReactNode }) {
             section: "Settings",
             to: "/pos/staff",
             label: "Staff",
+            bn: "স্টাফ",
             Icon: ShieldCheck,
             active: pathname.startsWith("/pos/staff"),
           },
@@ -349,10 +369,10 @@ function Frame({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={() => setSearchOpen(true)}
-          className="mb-5 flex h-9 items-center gap-2 rounded-lg bg-white/8 px-3 text-left text-pos-sand/70 transition-colors hover:bg-white/12 hover:text-white"
+          className="mb-5 flex h-11 items-center gap-2 rounded-lg bg-white/8 px-3 text-left text-pos-sand/80 transition-colors hover:bg-white/12 hover:text-white focus-visible:outline-2 focus-visible:outline-pos-gold"
         >
           <Search size={16} strokeWidth={1.7} />
-          <span className="flex-1">Search</span>
+          <span className="flex-1">Search · খুঁজুন</span>
           <kbd className="rounded border border-white/15 px-1.5 text-[10px] text-pos-sand/60">
             Ctrl K
           </kbd>
@@ -362,18 +382,21 @@ function Frame({ children }: { children: ReactNode }) {
             <div key={section.title}>
               <p className="mb-1.5 px-3 text-xs font-medium text-pos-sand/60">{section.title}</p>
               <div className="grid gap-0.5">
-                {section.items.map(({ to, label, Icon, active, ...rest }) => (
+                {section.items.map(({ to, label, bn, Icon, active, ...rest }) => (
                   <Link
                     key={to}
                     to={to}
-                    className={`flex h-9 items-center gap-2.5 rounded-lg px-3 transition-colors ${
+                    className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-pos-gold ${
                       active
                         ? "bg-white/12 font-medium text-white"
                         : "text-pos-sand/75 hover:bg-white/6 hover:text-white"
                     }`}
                   >
                     <Icon size={18} strokeWidth={1.6} />
-                    <span className="flex-1">{label}</span>
+                    <span className="min-w-0 flex-1 leading-tight">
+                      <span className="block truncate">{label}</span>
+                      <span className="block truncate text-[11px] opacity-65">{bn}</span>
+                    </span>
                     {"badge" in rest && rest.badge > 0 && (
                       <span className="grid h-5 min-w-5 place-items-center rounded-full bg-pos-gold px-1.5 text-[11px] font-semibold text-pos-ocean">
                         {rest.badge}
@@ -435,7 +458,7 @@ function Frame({ children }: { children: ReactNode }) {
           type="button"
           aria-label="Search"
           onClick={() => setSearchOpen(true)}
-          className="grid size-10 place-items-center rounded-lg text-pos-ink hover:bg-pos-ground"
+          className="grid size-11 place-items-center rounded-lg text-pos-ink hover:bg-pos-ground focus-visible:outline-2 focus-visible:outline-pos-teal"
         >
           <Search size={19} />
         </button>
@@ -443,7 +466,7 @@ function Frame({ children }: { children: ReactNode }) {
           type="button"
           aria-label="Sign out"
           onClick={() => void supabase.auth.signOut()}
-          className="grid size-10 place-items-center rounded-lg text-pos-muted hover:bg-pos-ground"
+          className="grid size-11 place-items-center rounded-lg text-pos-muted hover:bg-pos-ground focus-visible:outline-2 focus-visible:outline-pos-teal"
         >
           <LogOut size={18} />
         </button>
@@ -456,7 +479,8 @@ function Frame({ children }: { children: ReactNode }) {
               role="alert"
               className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 lg:hidden"
             >
-              No internet. You can look around, but nothing will save until the connection is back.
+              No internet · ইন্টারনেট নেই। You can look around, but nothing will save until the
+              connection is back.
             </p>
           )}
           {children}
@@ -472,7 +496,7 @@ function Frame({ children }: { children: ReactNode }) {
           <Link
             key={to}
             to={to}
-            className={`relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] ${
+            className={`relative flex h-[68px] flex-col items-center justify-center gap-1 px-0.5 text-center text-xs leading-tight ${
               active ? "font-medium text-pos-ocean" : "text-pos-muted"
             }`}
           >
@@ -489,7 +513,7 @@ function Frame({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={() => setMoreOpen(true)}
-          className={`relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] ${
+          className={`relative flex h-[68px] flex-col items-center justify-center gap-1 px-0.5 text-center text-xs leading-tight ${
             moreActive ? "font-medium text-pos-ocean" : "text-pos-muted"
           }`}
         >
@@ -497,7 +521,7 @@ function Frame({ children }: { children: ReactNode }) {
             <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-pos-gold" />
           )}
           <Menu size={20} strokeWidth={1.6} />
-          More
+          More · আরও
           {moreBadge && (
             <span className="absolute right-[calc(50%-16px)] top-2.5 size-2 rounded-full bg-amber-500" />
           )}
@@ -507,22 +531,23 @@ function Frame({ children }: { children: ReactNode }) {
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
         <SheetContent side="bottom" className="rounded-t-2xl font-sans lg:hidden">
           <SheetHeader>
-            <SheetTitle>More</SheetTitle>
+            <SheetTitle>More · আরও</SheetTitle>
           </SheetHeader>
           <div className="grid grid-cols-3 gap-2 px-4">
-            {moreItems.map(({ to, label, Icon, active, ...rest }) => (
+            {moreItems.map(({ to, label, bn, Icon, active, ...rest }) => (
               <Link
                 key={to}
                 to={to}
                 onClick={() => setMoreOpen(false)}
-                className={`relative flex h-20 flex-col items-center justify-center gap-1.5 rounded-xl border text-[13px] ${
+                className={`relative flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-center text-sm leading-tight ${
                   active
                     ? "border-pos-ocean bg-pos-ocean text-white"
                     : "border-pos-line bg-white text-pos-ink"
                 }`}
               >
                 <Icon size={22} strokeWidth={1.6} />
-                {label}
+                <span>{label}</span>
+                <span className="text-xs opacity-65">{bn}</span>
                 {"badge" in rest && (rest.badge ?? 0) > 0 && (
                   <span className="absolute right-2 top-2 grid h-5 min-w-5 place-items-center rounded-full bg-pos-gold px-1.5 text-[11px] font-semibold text-pos-ocean">
                     {rest.badge}
@@ -557,6 +582,39 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 /* ---------- small shared pieces ---------- */
+
+/** Big, plain-language shortcuts for the jobs staff do all day. */
+export function PosQuickActions() {
+  const actions = [
+    { to: "/pos", label: "Front desk", bn: "রুম ও বুকিং", Icon: LayoutGrid },
+    { to: "/pos/restaurant", label: "New sale", bn: "খাবার বিক্রি", Icon: ShoppingCart },
+    { to: "/pos/guests", label: "Guests", bn: "অতিথি ও বিল", Icon: Users },
+    { to: "/pos/housekeeping", label: "Cleaning", bn: "রুম পরিষ্কার", Icon: BedDouble },
+    { to: "/pos/cash", label: "Cash", bn: "ক্যাশ হিসাব", Icon: Wallet },
+  ] as const;
+  return (
+    <nav
+      aria-label="Quick actions"
+      className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5 print:hidden"
+    >
+      {actions.map(({ to, label, bn, Icon }) => (
+        <Link
+          key={to}
+          to={to}
+          className="flex min-h-14 items-center gap-3 rounded-xl border border-pos-line bg-white px-3.5 py-2.5 text-left transition-colors hover:border-pos-teal hover:bg-pos-teal-soft/40 focus-visible:outline-2 focus-visible:outline-pos-teal"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-pos-ocean text-white">
+            <Icon size={19} strokeWidth={1.7} />
+          </span>
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate font-semibold">{label}</span>
+            <span className="block truncate text-[13px] text-pos-muted">{bn}</span>
+          </span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 export function PageTitle({
   title,

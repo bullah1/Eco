@@ -79,7 +79,7 @@ export function GuestsPage() {
   return (
     <>
       <PageTitle
-        title="Customers"
+        title="Customers · অতিথি ও বিল"
         sub="Every customer has one bill, found by mobile number. Rooms, food and services add up there, and they pay once."
         actions={
           <>
@@ -88,13 +88,13 @@ export function GuestsPage() {
               onClick={() => openProfile()}
               className="h-11 gap-2 px-4 font-semibold"
             >
-              <UserRoundPen size={18} /> Add profile
+              <UserRoundPen size={18} /> Add profile · প্রোফাইল
             </Button>
             <Button
               onClick={() => setAdding(true)}
               className="h-11 gap-2 bg-pos-gold px-5 font-semibold text-pos-ocean hover:bg-pos-gold/85"
             >
-              <UserPlus size={18} /> New customer
+              <UserPlus size={18} /> New guest · নতুন অতিথি
             </Button>
           </>
         }
@@ -146,7 +146,7 @@ export function GuestsPage() {
                 role="tab"
                 aria-selected={tab === t}
                 onClick={() => setTab(t)}
-                className={`h-9 rounded-full px-3.5 text-[13px] ${tab === t ? "bg-pos-ocean text-white" : "border border-pos-line hover:bg-pos-ground"}`}
+                className={`min-h-11 rounded-full px-4 text-sm font-medium ${tab === t ? "bg-pos-ocean text-white" : "border border-pos-line hover:bg-pos-ground"}`}
               >
                 {label}
               </button>

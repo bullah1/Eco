@@ -23,7 +23,7 @@ import {
   pointChange,
 } from "@/lib/pos-overview";
 import { summarize, useReportRows } from "@/lib/pos-reports";
-import { LoadState, Panel } from "./pos-shell";
+import { LoadState, Panel, PosQuickActions } from "./pos-shell";
 import { BookingDialog, type BookingStart } from "./walk-in-dialog";
 
 const dayFmt = new Intl.DateTimeFormat("en-GB", {
@@ -122,9 +122,11 @@ export function OverviewPage() {
           onClick={() => setBooking({})}
           className="h-11 gap-2 bg-pos-gold px-5 font-semibold text-pos-ocean hover:bg-pos-gold/85"
         >
-          <CalendarPlus size={18} /> New booking
+          <CalendarPlus size={18} /> New booking · নতুন বুকিং
         </Button>
       </header>
+
+      <PosQuickActions />
 
       <LoadState
         isLoading={board.isLoading}
@@ -267,7 +269,7 @@ export function OverviewPage() {
                           to="/pos"
                           className="flex items-center gap-1 text-xs font-medium text-pos-teal"
                         >
-                          <LogIn size={13} /> Check in
+                          <LogIn size={13} /> Check in · চেক-ইন
                         </Link>
                       }
                     />

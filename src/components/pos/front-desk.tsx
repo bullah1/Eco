@@ -51,7 +51,7 @@ import {
 import { useReportRows } from "@/lib/pos-reports";
 import { buildDesk, type Stay } from "@/lib/pos-desk";
 import { isLow, qty, usePendingDiscounts, useStock } from "@/lib/pos-extras";
-import { LoadState, PageTitle, Panel, usePos } from "./pos-shell";
+import { LoadState, PageTitle, Panel, PosQuickActions, usePos } from "./pos-shell";
 import { BookingDialog, type BookingStart } from "./walk-in-dialog";
 import { FrontDeskCalendar } from "./front-desk-calendar";
 
@@ -157,7 +157,7 @@ export function FrontDesk() {
   return (
     <>
       <PageTitle
-        title="Front desk"
+        title="Front desk · ফ্রন্ট ডেস্ক"
         sub={
           today
             ? new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", {
@@ -178,8 +178,8 @@ export function FrontDesk() {
             >
               {(
                 [
-                  ["today", "Today", LayoutGrid],
-                  ["calendar", "Calendar", CalendarDays],
+                  ["today", "Today · আজ", LayoutGrid],
+                  ["calendar", "Calendar · ক্যালেন্ডার", CalendarDays],
                 ] as const
               ).map(([id, text, Icon]) => (
                 <button
@@ -194,7 +194,7 @@ export function FrontDesk() {
                       replace: true,
                     })
                   }
-                  className={`flex h-9 items-center gap-1.5 rounded-md px-3 text-sm transition-colors ${view === id ? "bg-pos-ocean font-medium text-white" : "text-pos-muted hover:text-pos-ink"}`}
+                  className={`flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm transition-colors ${view === id ? "bg-pos-ocean font-medium text-white" : "text-pos-muted hover:text-pos-ink"}`}
                 >
                   <Icon size={16} strokeWidth={1.7} /> {text}
                 </button>
@@ -205,11 +205,13 @@ export function FrontDesk() {
               className="h-11 gap-2 bg-pos-gold px-5 font-semibold text-pos-ocean hover:bg-pos-gold/85"
             >
               {view === "calendar" ? <CalendarPlus size={18} /> : <UserPlus size={18} />} New
-              booking
+              booking · নতুন বুকিং
             </Button>
           </>
         }
       />
+
+      <PosQuickActions />
 
       <LoadState
         isLoading={board.isLoading}
@@ -269,7 +271,7 @@ export function FrontDesk() {
                     variant="outline"
                     className="h-9 gap-1.5 px-3"
                   >
-                    <CalendarPlus size={15} /> Book other dates
+                    <CalendarPlus size={15} /> Book other dates · অন্য তারিখ
                   </Button>
                 }
               >
@@ -500,7 +502,7 @@ export function FrontDesk() {
                             onClick={() => setCheckIn(a)}
                             className="h-10 flex-1 gap-1.5 bg-pos-ocean text-white hover:bg-pos-ocean/90"
                           >
-                            <LogIn size={16} /> Check in
+                            <LogIn size={16} /> Check in · চেক-ইন
                           </Button>
                           {a.guest_phone && (
                             <Button
@@ -647,7 +649,7 @@ function StayRow({ stay, today, leaving }: { stay: Stay; today: string; leaving?
           className={`h-9 shrink-0 gap-1 px-3 ${leaving ? "bg-pos-ocean text-white hover:bg-pos-ocean/90" : ""}`}
         >
           <Link to="/pos/account/$id" params={{ id: r.account_id }}>
-            {leaving ? "Bill and check out" : "Bill"} <ArrowRight size={14} />
+            {leaving ? "Bill and check out · বিল ও চেক-আউট" : "Bill · বিল"} <ArrowRight size={14} />
           </Link>
         </Button>
       )}
@@ -767,7 +769,7 @@ function RoomSheet({
                         onClick={() => onCheckIn(tile)}
                         className="h-11 w-full gap-2 bg-pos-ocean text-white hover:bg-pos-ocean/90"
                       >
-                        <LogIn size={16} /> Check in
+                        <LogIn size={16} /> Check in · চেক-ইন
                       </Button>
                     ) : null}
                   </div>
