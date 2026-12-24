@@ -179,15 +179,16 @@ function Frame({ children }: { children: ReactNode }) {
     {
       section: "Front office",
       to: "/pos",
-      label: "Front desk",
-      short: "Desk",
+      label: "Today",
+      short: "Today",
       Icon: LayoutGrid,
       active: pathname === "/pos" || pathname === "/pos/",
     },
     {
       section: "Front office",
       to: "/pos/restaurant",
-      label: "POS",
+      label: "Restaurant",
+      short: "Food",
       Icon: ShoppingCart,
       active: pathname.startsWith("/pos/restaurant"),
     },
@@ -202,7 +203,8 @@ function Frame({ children }: { children: ReactNode }) {
     {
       section: "Front office",
       to: "/pos/guests",
-      label: "Customers",
+      label: "Guests & bills",
+      short: "Guests",
       Icon: Users,
       active: pathname.startsWith("/pos/guests") || pathname.startsWith("/pos/account"),
       badge: pendingDiscounts,
@@ -315,18 +317,28 @@ function Frame({ children }: { children: ReactNode }) {
   ] as const;
   const [searchOpen, setSearchOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const dailyPaths = ["/pos", "/pos/restaurant", "/pos/guests", "/pos/housekeeping", "/pos/cash"];
+  const dailyItems = dailyPaths
+    .map((path) => nav.find((n) => n.to === path))
+    .filter((n) => n !== undefined);
+  const managerItems = nav.filter((n) => !dailyPaths.includes(n.to));
+  const [managerOpen, setManagerOpen] = useState(false);
+  const showManager = managerOpen || managerItems.some((n) => n.active);
   // Phone bar: the four screens used all day; everything else sits under "More".
-  const primary = ["/pos", "/pos/guests", "/pos/restaurant", "/pos/orders"];
-  const barItems = nav.filter((n) => primary.includes(n.to));
+  const primary = ["/pos", "/pos/restaurant", "/pos/guests", "/pos/housekeeping"];
+  const barItems = primary
+    .map((path) => nav.find((n) => n.to === path))
+    .filter((n) => n !== undefined);
   const moreItems = nav.filter((n) => !primary.includes(n.to));
   const moreActive = moreItems.some((n) => n.active);
   const moreBadge =
     (!drawer.data && drawer.data !== undefined) ||
     moreItems.some((n) => "badge" in n && (n.badge ?? 0) > 0);
 
-  const sections = ["Front office", "Kitchen & stock", "Money", "Settings"]
-    .map((title) => ({ title, items: nav.filter((n) => n.section === title) }))
-    .filter((s) => s.items.length > 0);
+  const sections = [
+    { title: "Daily work", items: dailyItems },
+    ...(showManager ? [{ title: "Manager / More", items: managerItems }] : []),
+  ];
 
   return (
     <div className="min-h-svh bg-pos-ground font-sans text-[15px] text-pos-ink print:bg-white">
@@ -384,6 +396,20 @@ function Frame({ children }: { children: ReactNode }) {
               </div>
             </div>
           ))}
+          <button
+            type="button"
+            aria-expanded={showManager}
+            onClick={() => setManagerOpen((o) => !o)}
+            className="flex h-10 items-center gap-2.5 rounded-lg px-3 text-left text-pos-sand/75 transition-colors hover:bg-white/6 hover:text-white"
+          >
+            <Menu size={18} strokeWidth={1.6} />
+            <span className="flex-1">{showManager ? "Hide manager tools" : "Manager / More"}</span>
+            {(waiting > 0 || newTickets > 0 || lowStock > 0) && !showManager && (
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-pos-gold px-1.5 text-[11px] font-semibold text-pos-ocean">
+                {waiting + newTickets + lowStock}
+              </span>
+            )}
+          </button>
         </nav>
         <div className="mt-4 grid shrink-0 gap-2 border-t border-white/12 px-2 pt-4 text-xs">
           <span className="flex items-center gap-2 text-pos-sand/75">

@@ -119,6 +119,7 @@ export function RestaurantPage() {
   const [guestMode, setGuestMode] = useState(false);
   const [pendingEnd, setPendingEnd] = useState<"pay" | "room" | "charge" | null>(null);
   const [charging, setCharging] = useState(false);
+  const [showDiscount, setShowDiscount] = useState(false);
   const [printDoc, setPrintDoc] = useState<PrintDoc>(null);
   const [autoPrint, setAutoPrint] = useState(true);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -521,35 +522,37 @@ export function RestaurantPage() {
     <>
       <div className="print:hidden">
         <PageTitle
-          title="POS"
-          sub="Food, drinks, shop items and services in one bill. Add the customer's mobile number to put it on their bill."
+          title="Restaurant"
+          sub="Choose table, room guest or counter. Pay now, or add it to the guest bill."
           actions={
-            <div className="flex flex-wrap items-center gap-3">
-              {isAdmin && (
-                <Button
-                  variant="outline"
-                  className="h-10 gap-1.5"
-                  onClick={() => setReturning(true)}
-                >
-                  <Undo2 size={15} /> Return
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="h-10 gap-1.5">
+                  <MoreHorizontal size={16} /> More
                 </Button>
-              )}
-              <label className="flex items-center gap-2 text-[13px] text-pos-muted">
-                <input
-                  type="checkbox"
-                  checked={autoPrint}
-                  onChange={(e) => {
-                    setAutoPrint(e.target.checked);
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="font-sans">
+                {isAdmin && (
+                  <DropdownMenuItem onClick={() => setReturning(true)}>
+                    <Undo2 size={15} /> Return item
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                  onSelect={(e) => {
+                    e.preventDefault();
+                    const next = !autoPrint;
+                    setAutoPrint(next);
                     try {
-                      window.localStorage.setItem(AUTO_PRINT_KEY, e.target.checked ? "1" : "0");
+                      window.localStorage.setItem(AUTO_PRINT_KEY, next ? "1" : "0");
                     } catch {
                       /* ignore */
                     }
                   }}
-                />
-                Print kitchen slip when sending
-              </label>
-            </div>
+                >
+                  {autoPrint ? "✓ " : ""}Print kitchen slip when sending
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           }
         />
         <LoadState isLoading={q.isLoading} error={q.error} retry={() => void q.refetch()} />
@@ -696,9 +699,7 @@ export function RestaurantPage() {
                       }}
                     />
                   </label>
-                  <span className="hidden text-[11px] text-pos-muted md:inline">
-                    Enter add · F4 customer · F9 pay
-                  </span>
+                  <span className="hidden text-[11px] text-pos-muted md:inline"></span>
                   <div className="ml-auto flex items-center gap-2">
                     <label className="flex items-center gap-1.5 text-xs text-pos-muted">
                       <input
@@ -1091,24 +1092,34 @@ export function RestaurantPage() {
                         <span className="text-pos-muted">Subtotal</span>
                         <span className="tabular-nums">{taka(subtotal)}</span>
                       </p>
-                      <div className="mt-1 flex items-center justify-between gap-2 text-sm">
-                        <label htmlFor="pos-discount" className="text-pos-muted">
-                          Discount (৳)
-                        </label>
-                        <Input
-                          id="pos-discount"
-                          inputMode="decimal"
-                          placeholder="0"
-                          disabled={!ticket}
-                          className="h-9 w-28 bg-white text-right text-base tabular-nums sm:text-sm"
-                          value={discText}
-                          onChange={(e) => setDiscText(e.target.value)}
-                          onBlur={() => void saveDiscount()}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-                          }}
-                        />
-                      </div>
+                      {!showDiscount && !discText ? (
+                        <button
+                          type="button"
+                          className="mt-1 text-sm text-pos-teal underline"
+                          onClick={() => setShowDiscount(true)}
+                        >
+                          Add discount
+                        </button>
+                      ) : (
+                        <div className="mt-1 flex items-center justify-between gap-2 text-sm">
+                          <label htmlFor="pos-discount" className="text-pos-muted">
+                            Discount (৳)
+                          </label>
+                          <Input
+                            id="pos-discount"
+                            inputMode="decimal"
+                            placeholder="0"
+                            disabled={!ticket}
+                            className="h-9 w-28 bg-white text-right text-base tabular-nums sm:text-sm"
+                            value={discText}
+                            onChange={(e) => setDiscText(e.target.value)}
+                            onBlur={() => void saveDiscount()}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                            }}
+                          />
+                        </div>
+                      )}
                       <p className="mt-1 flex items-baseline justify-between">
                         <span className="text-sm text-pos-muted">Total</span>
                         <span className="font-sans text-[30px] font-bold leading-tight tracking-tight tabular-nums text-pos-ocean">
