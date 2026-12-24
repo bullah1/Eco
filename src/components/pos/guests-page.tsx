@@ -25,6 +25,7 @@ import {
   type AccountState,
 } from "@/lib/pos";
 import { useGuestDirectory, type GuestDirectoryRow } from "@/lib/pos-guests";
+import { dueAgeLabel, useDueApprovals } from "@/lib/pos-due";
 import { LoadState, PageTitle } from "./pos-shell";
 
 type Tab = "staying" | "balance" | "left" | "profiles";
@@ -46,6 +47,8 @@ export function GuestsPage() {
   }, [search]);
 
   const directory = useGuestDirectory("");
+  const dueApprovals = useDueApprovals();
+  const approvalByAccount = new Map((dueApprovals.data?.rows ?? []).map((d) => [d.account_id, d]));
   const profileSearch = useGuestDirectory(debouncedSearch, tab === "profiles");
   const tagsByPhone = useMemo(
     () => new Map((directory.data?.rows ?? []).map((row) => [row.phone_key, row.tags])),
@@ -285,13 +288,15 @@ export function GuestsPage() {
                         </span>
                         <span className="mt-1 inline-block rounded-full bg-pos-ground px-2 py-0.5 text-[11px] font-medium text-pos-ocean">
                           {accountStateLabel[accountState(a, today)]}
-                          {accountState(a, today) === "leaving_today" && a.balance_cents > 0
-                            ? " · collect before check-out"
-                            : accountState(a, today) === "due_after_leaving"
-                              ? " · follow up"
-                              : accountState(a, today) === "advance_held"
-                                ? " · apply or refund"
-                                : ""}
+                          {approvalByAccount.get(a.id)
+                            ? ` · ${dueAgeLabel(approvalByAccount.get(a.id)!.promised_date, today)}`
+                            : accountState(a, today) === "leaving_today" && a.balance_cents > 0
+                              ? " · collect before check-out"
+                              : accountState(a, today) === "due_after_leaving"
+                                ? " · follow up"
+                                : accountState(a, today) === "advance_held"
+                                  ? " · apply or refund"
+                                  : ""}
                         </span>
                       </td>
                       <td className="border-b border-pos-line/70 px-2 py-2.5 font-medium">

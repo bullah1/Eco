@@ -47,6 +47,7 @@ import {
   type PaymentMethod,
 } from "@/lib/pos";
 import { ticketDue, useRestaurant } from "@/lib/pos-restaurant";
+import { approveDue, dueAgeLabel, dueReasonLabel, useDueApprovals } from "@/lib/pos-due";
 import { AddChargeDialog } from "./add-charge-dialog";
 import { BookingDialog } from "./walk-in-dialog";
 import { DiscountSection } from "./discounts";
@@ -86,6 +87,8 @@ export function AccountPage({ id }: { id: string }) {
   const [booking, setBooking] = useState(false);
   const board = useBoardData(booking);
   const restaurant = useRestaurant();
+  const dueApprovals = useDueApprovals();
+  const [approvingDue, setApprovingDue] = useState(false);
 
   const chargeOrder = usePosAction((orderId: string) =>
     rpc(supabase.rpc("pos_charge_order", { p_order_id: orderId, p_account: id })),
@@ -148,6 +151,11 @@ export function AccountPage({ id }: { id: string }) {
     0,
   );
 
+  const dueApproval = (dueApprovals.data?.rows ?? []).find((d) => d.account_id === id);
+  const dueApproved = Boolean(
+    dueApproval && dueApproval.amount_cents >= totals.balance && totals.balance > 0,
+  );
+
   const blockers = [
     pendingOrders.length > 0 &&
       `${pendingOrders.length} website order${pendingOrders.length > 1 ? "s" : ""} not on the bill`,
@@ -156,7 +164,7 @@ export function AccountPage({ id }: { id: string }) {
     unsentTicketItems > 0 &&
       `${unsentTicketItems} food item${unsentTicketItems > 1 ? "s" : ""} not sent to the kitchen`,
     leavingEarly && "The stay runs past today",
-    totals.balance > 0 && `${taka(totals.balance)} still to pay`,
+    totals.balance > 0 && !dueApproved && `${taka(totals.balance)} still to pay`,
   ].filter(Boolean) as string[];
 
   return (
@@ -552,13 +560,15 @@ export function AccountPage({ id }: { id: string }) {
                           : "Departure date is today or past",
                       },
                       {
-                        ok: totals.balance <= 0,
+                        ok: totals.balance <= 0 || dueApproved,
                         label:
-                          totals.balance > 0
-                            ? `${taka(totals.balance)} still to pay`
-                            : totals.balance < 0
-                              ? `${taka(-totals.balance)} advance held`
-                              : "Bill is paid in full",
+                          totals.balance > 0 && dueApproved && dueApproval
+                            ? `${taka(totals.balance)} due approved by ${dueApproval.approved_by_name || "admin"} · ${dueAgeLabel(dueApproval.promised_date, today)}`
+                            : totals.balance > 0
+                              ? `${taka(totals.balance)} still to pay`
+                              : totals.balance < 0
+                                ? `${taka(-totals.balance)} advance held`
+                                : "Bill is paid in full",
                       },
                     ].map((item) => (
                       <li
@@ -570,6 +580,20 @@ export function AccountPage({ id }: { id: string }) {
                       </li>
                     ))}
                   </ul>
+                  {open && totals.balance > 0 && !dueApproved && isAdmin && (
+                    <Button
+                      variant="outline"
+                      className="mb-2 h-11 w-full gap-2 border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100"
+                      onClick={() => setApprovingDue(true)}
+                    >
+                      Approve due &amp; let guest leave
+                    </Button>
+                  )}
+                  {open && totals.balance > 0 && !dueApproved && !isAdmin && (
+                    <p className="mb-2 text-xs text-pos-muted">
+                      Due after leaving needs admin approval.
+                    </p>
+                  )}
                   {blockers.length === 0 && (
                     <Button
                       variant="outline"
@@ -605,6 +629,15 @@ export function AccountPage({ id }: { id: string }) {
 
       {open && <AddChargeDialog accountId={id} open={adding} onOpenChange={setAdding} />}
       <VoidDialog target={voiding} onClose={() => setVoiding(null)} />
+      <ApproveDueDialog
+        open={approvingDue}
+        onClose={() => setApprovingDue(false)}
+        accountId={id}
+        guest={account.guest_name}
+        balance={totals.balance}
+        notSetUp={Boolean(dueApprovals.data?.notSetUp)}
+        onApproved={() => void dueApprovals.refetch()}
+      />
       <CheckOutDialog
         open={confirmOut}
         onOpenChange={setConfirmOut}
@@ -1025,5 +1058,107 @@ function PrintableBill({ data }: { data: AccountData }) {
       </dl>
       <p className="mt-6 text-center">Breakfast included. Thank you for staying with us.</p>
     </article>
+  );
+}
+
+function ApproveDueDialog({
+  open,
+  onClose,
+  accountId,
+  guest,
+  balance,
+  notSetUp,
+  onApproved,
+}: {
+  open: boolean;
+  onClose: () => void;
+  accountId: string;
+  guest: string;
+  balance: number;
+  notSetUp: boolean;
+  onApproved: () => void;
+}) {
+  const [reason, setReason] = useState("regular_guest");
+  const [promised, setPromised] = useState(addDays(resortToday(), 3));
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="font-sans sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Approve due for {guest}</DialogTitle>
+          <DialogDescription>
+            {taka(balance)} will stay due after check-out. Admin only, promised within 7 days, cap
+            ৳20,000 unless owner approved.
+          </DialogDescription>
+        </DialogHeader>
+        {notSetUp ? (
+          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            Run <code>supabase-setup/pos-due-credit.sql</code> in Supabase first, then reload.
+          </p>
+        ) : (
+          <div className="grid gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="due-reason">Reason</Label>
+              <select
+                id="due-reason"
+                className="h-11 rounded-md border border-pos-line bg-white px-3 text-sm"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              >
+                {Object.entries(dueReasonLabel).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="due-promised">Promised payment date</Label>
+              <Input
+                id="due-promised"
+                type="date"
+                min={resortToday()}
+                max={addDays(resortToday(), 7)}
+                className="h-11"
+                value={promised}
+                onChange={(e) => setPromised(e.target.value)}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="due-note">Note (optional)</Label>
+              <Input
+                id="due-note"
+                className="h-11"
+                value={note}
+                maxLength={500}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </div>
+            {problem && <p className="text-sm text-red-700">{problem}</p>}
+            <Button
+              className="h-12 bg-pos-ocean font-semibold text-white hover:bg-pos-ocean/90"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                setProblem("");
+                approveDue({ accountId, reason, promisedDate: promised, note })
+                  .then(() => {
+                    toast.success(`Due approved for ${guest}`);
+                    onApproved();
+                    onClose();
+                  })
+                  .catch((e: Error) => setProblem(posError(e)))
+                  .finally(() => setBusy(false));
+              }}
+            >
+              {busy && <LoaderCircle size={16} className="animate-spin" />}
+              Approve {taka(balance)} due
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
