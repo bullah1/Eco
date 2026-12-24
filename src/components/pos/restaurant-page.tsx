@@ -122,6 +122,7 @@ export function RestaurantPage() {
   const [showDiscount, setShowDiscount] = useState(false);
   const [printDoc, setPrintDoc] = useState<PrintDoc>(null);
   const [autoPrint, setAutoPrint] = useState(true);
+  const [kitchenSend, setKitchenSend] = useState(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const pending = useRef(0);
   const ticketRef = useRef<string | null>(null);
@@ -129,6 +130,7 @@ export function RestaurantPage() {
   useEffect(() => {
     try {
       setAutoPrint(window.localStorage.getItem(AUTO_PRINT_KEY) !== "0");
+      setKitchenSend(window.localStorage.getItem("pos-kitchen-send") === "1");
       const v = window.localStorage.getItem("pos-view");
       if (v === "list" || v === "grid") setView(v);
       setHideOut(window.localStorage.getItem("pos-hide-out") === "1");
@@ -370,7 +372,7 @@ export function RestaurantPage() {
 
   function requestEnd(action: "pay" | "room" | "charge") {
     if (!ticket || subtotal <= 0) return;
-    if (newCount > 0) {
+    if (kitchenSend && newCount > 0) {
       setPendingEnd(action);
       return;
     }
@@ -1126,19 +1128,47 @@ export function RestaurantPage() {
                           {taka(total)}
                         </span>
                       </p>
-                      <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-                        <Button
-                          onClick={() => void sendKot()}
-                          disabled={busy || newCount === 0}
-                          className="h-11 w-full gap-2 border border-pos-ocean bg-white font-semibold text-pos-ocean hover:bg-pos-ground"
-                        >
-                          {busy ? (
-                            <LoaderCircle size={16} className="animate-spin" />
-                          ) : (
-                            <ChefHat size={16} />
-                          )}
-                          {newCount > 0 ? `Send ${newCount} to kitchen` : "Kitchen is up to date"}
-                        </Button>
+                      <label className="mt-2 flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-pos-line bg-pos-ground px-3 py-2 text-sm">
+                        <span>
+                          <span className="font-medium">Send to kitchen</span>
+                          <span className="block text-xs text-pos-muted">
+                            Optional — off means direct sale
+                          </span>
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={kitchenSend}
+                          onChange={(e) => {
+                            setKitchenSend(e.target.checked);
+                            try {
+                              window.localStorage.setItem(
+                                "pos-kitchen-send",
+                                e.target.checked ? "1" : "0",
+                              );
+                            } catch {
+                              /* ignore */
+                            }
+                          }}
+                          className="size-5 accent-[#073b47]"
+                        />
+                      </label>
+                      <div
+                        className={`mt-2 grid gap-2 ${kitchenSend ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-1"}`}
+                      >
+                        {kitchenSend && (
+                          <Button
+                            onClick={() => void sendKot()}
+                            disabled={busy || newCount === 0}
+                            className="h-11 w-full gap-2 border border-pos-ocean bg-white font-semibold text-pos-ocean hover:bg-pos-ground"
+                          >
+                            {busy ? (
+                              <LoaderCircle size={16} className="animate-spin" />
+                            ) : (
+                              <ChefHat size={16} />
+                            )}
+                            {newCount > 0 ? `Send ${newCount} to kitchen` : "Kitchen is up to date"}
+                          </Button>
+                        )}
                         <Button
                           variant="outline"
                           onClick={holdSale}
