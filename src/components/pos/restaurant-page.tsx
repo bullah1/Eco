@@ -116,6 +116,9 @@ export function RestaurantPage() {
   const [local, setLocal] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<"pay" | "room" | "cancel" | "note" | null>(null);
+  const [guestMode, setGuestMode] = useState(false);
+  const [pendingEnd, setPendingEnd] = useState<"pay" | "room" | "charge" | null>(null);
+  const [charging, setCharging] = useState(false);
   const [printDoc, setPrintDoc] = useState<PrintDoc>(null);
   const [autoPrint, setAutoPrint] = useState(true);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -183,11 +186,34 @@ export function RestaurantPage() {
 
   function newSale() {
     setSel(NEW_SALE);
+    setGuestMode(false);
     setCustPhone("");
     setCustName("");
     setDiscText("");
     setSearch("");
     window.setTimeout(() => searchRef.current?.focus(), 0);
+  }
+
+  function startTable(tableId: string) {
+    const open = tickets.find((t) => t.table_id === tableId);
+    setGuestMode(false);
+    setSel(open ? { kind: "ticket", id: open.id } : { kind: "table", tableId });
+    setCustPhone(open?.guest_phone ?? "");
+    setCustName(open?.label ?? "");
+    setDiscText(open?.discount_cents ? String(open.discount_cents / 100) : "");
+  }
+
+  function startGuest() {
+    setSel(NEW_SALE);
+    setGuestMode(true);
+    window.setTimeout(() => phoneRef.current?.focus(), 0);
+  }
+
+  function startCounter() {
+    setSel(NEW_SALE);
+    setGuestMode(false);
+    setCustPhone("");
+    setCustName("");
   }
 
   /** Save the mobile number and name on the open order. */
@@ -311,6 +337,43 @@ export function RestaurantPage() {
     await saveDiscount();
     await afterQueue();
     setDialog("pay");
+  }
+
+  async function chargeKnownGuest() {
+    if (!ticket || !custBill || subtotal <= 0 || charging) return;
+    setCharging(true);
+    try {
+      await saveCustomer();
+      await saveDiscount();
+      await afterQueue();
+      await rpc(
+        supabase.rpc("pos_ticket_charge_room", { p_ticket: ticket.id, p_account: custBill.id }),
+      );
+      toast.success(`${taka(total)} added to ${custBill.guest_name}'s bill`);
+      newSale();
+    } catch (e) {
+      toast.error(posError(e));
+    } finally {
+      setCharging(false);
+    }
+  }
+
+  async function proceedEnd(action: "pay" | "room" | "charge") {
+    if (action === "pay") return openPay();
+    if (action === "charge") return chargeKnownGuest();
+    await saveCustomer();
+    await saveDiscount();
+    await afterQueue();
+    setDialog("room");
+  }
+
+  function requestEnd(action: "pay" | "room" | "charge") {
+    if (!ticket || subtotal <= 0) return;
+    if (newCount > 0) {
+      setPendingEnd(action);
+      return;
+    }
+    void proceedEnd(action);
   }
 
   // Keyboard: F2 search, F4 customer, F9 pay.
@@ -493,6 +556,79 @@ export function RestaurantPage() {
 
         {q.data && (
           <>
+            <section
+              aria-label="Start an order"
+              className="mb-3 rounded-xl border border-pos-line bg-white p-3"
+            >
+              <p className="mb-2 text-sm font-semibold">Who is this order for?</p>
+              <div className="grid grid-cols-3 gap-2">
+                <Button
+                  type="button"
+                  variant={sel?.kind === "table" ? "default" : "outline"}
+                  className={`h-11 ${sel?.kind === "table" ? "bg-pos-ocean text-white hover:bg-pos-ocean/90" : ""}`}
+                  onClick={() => {
+                    const firstFree = tables.find(
+                      (t) => !tickets.some((ticketRow) => ticketRow.table_id === t.id),
+                    );
+                    if (firstFree) startTable(firstFree.id);
+                  }}
+                >
+                  Table
+                </Button>
+                <Button
+                  type="button"
+                  variant={guestMode ? "default" : "outline"}
+                  className={`h-11 ${guestMode ? "bg-pos-ocean text-white hover:bg-pos-ocean/90" : ""}`}
+                  onClick={startGuest}
+                >
+                  Room / guest
+                </Button>
+                <Button
+                  type="button"
+                  variant={sel?.kind === "new" && !guestMode ? "default" : "outline"}
+                  className={`h-11 ${sel?.kind === "new" && !guestMode ? "bg-pos-ocean text-white hover:bg-pos-ocean/90" : ""}`}
+                  onClick={startCounter}
+                >
+                  Counter
+                </Button>
+              </div>
+              {(sel?.kind === "table" || ticket?.table_id) && (
+                <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1" aria-label="Tables">
+                  {tables.map((t) => {
+                    const open = tickets.find((ticketRow) => ticketRow.table_id === t.id);
+                    const active =
+                      (sel?.kind === "table" && sel.tableId === t.id) || ticket?.table_id === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => startTable(t.id)}
+                        className={`h-10 shrink-0 rounded-lg border px-3 text-sm font-medium ${
+                          active
+                            ? "border-pos-ocean bg-pos-ocean text-white"
+                            : open
+                              ? "border-pos-gold bg-[#fbf6ec] text-pos-ink"
+                              : "border-pos-line bg-white hover:bg-pos-ground"
+                        }`}
+                      >
+                        {t.name}
+                        {open
+                          ? ` · ${taka(ticketDue(open.items, open.discount_cents))}`
+                          : " · free"}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {guestMode && !ticket && (
+                <p className="mt-2 text-sm text-pos-muted">
+                  Enter the guest mobile number in the order panel, then tap the food. The bill will
+                  be identified before you charge it.
+                </p>
+              )}
+            </section>
+
             {/* Open sales: orders waiting for payment (food in the kitchen, guest still eating…) */}
             <div
               className="mb-3 flex items-center gap-2 overflow-x-auto pb-1"
@@ -524,6 +660,11 @@ export function RestaurantPage() {
                     </span>
                     <span className="tabular-nums opacity-80">
                       {taka(ticketDue(t.items, t.discount_cents))}
+                    </span>
+                    <span className="opacity-70">
+                      {t.items.some((i) => i.quantity > i.sent_qty && !i.stock_item_id)
+                        ? "· not in kitchen"
+                        : "· kitchen sent"}
                     </span>
                   </button>
                 ))
@@ -790,11 +931,14 @@ export function RestaurantPage() {
                     </div>
 
                     <div className="mt-3 grid gap-2 rounded-lg border border-pos-line bg-pos-ground/50 p-2.5">
+                      <p className="text-xs font-medium text-pos-muted">
+                        Guest bill (optional for counter sale)
+                      </p>
                       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
                         <Input
                           ref={phoneRef}
                           aria-label="Customer mobile number"
-                          placeholder="Mobile (F4)"
+                          placeholder="Guest mobile"
                           inputMode="tel"
                           className="h-10 bg-white text-base tabular-nums sm:text-sm"
                           value={custPhone}
@@ -811,7 +955,7 @@ export function RestaurantPage() {
                         <Input
                           aria-label="Customer name"
                           placeholder={
-                            custBill ? custBill.guest_name : knownCust?.name || "Name (optional)"
+                            custBill ? custBill.guest_name : knownCust?.name || "Guest name"
                           }
                           className="h-10 bg-white text-base sm:text-sm"
                           value={custName}
@@ -993,25 +1137,29 @@ export function RestaurantPage() {
                           <PauseCircle size={16} /> Hold
                         </Button>
                       </div>
-                      <div className="mt-2 grid grid-cols-2 gap-2">
+                      <div
+                        className={`mt-2 grid gap-2 ${custBill ? "grid-cols-1" : "grid-cols-2"}`}
+                      >
                         <Button
-                          onClick={() => void openPay()}
-                          disabled={!ticket || subtotal <= 0}
+                          onClick={() => requestEnd("pay")}
+                          disabled={!ticket || subtotal <= 0 || charging}
                           className="h-12 gap-1.5 bg-pos-ocean font-semibold text-white hover:bg-pos-ocean/90"
                         >
                           <Wallet size={16} /> Pay now (F9)
                         </Button>
                         <Button
-                          onClick={() =>
-                            void saveCustomer()
-                              .then(saveDiscount)
-                              .then(afterQueue)
-                              .then(() => setDialog("room"))
-                          }
-                          disabled={!ticket || subtotal <= 0}
-                          className="h-12 gap-1.5 bg-pos-gold font-semibold text-pos-ocean hover:bg-pos-gold/85"
+                          onClick={() => requestEnd(custBill ? "charge" : "room")}
+                          disabled={!ticket || subtotal <= 0 || charging}
+                          className="min-h-12 gap-1.5 whitespace-normal bg-pos-gold py-2 font-semibold leading-tight text-pos-ocean hover:bg-pos-gold/85"
                         >
-                          <UserRound size={16} /> To customer bill
+                          {charging ? (
+                            <LoaderCircle size={16} className="animate-spin" />
+                          ) : (
+                            <UserRound size={16} />
+                          )}{" "}
+                          {custBill
+                            ? `Add ${taka(total)} to ${custBill.guest_name}'s bill`
+                            : "To customer bill"}
                         </Button>
                       </div>
                     </div>
@@ -1035,6 +1183,47 @@ export function RestaurantPage() {
           </a>
         )}
       </div>
+
+      <Dialog open={pendingEnd !== null} onOpenChange={(o) => !o && setPendingEnd(null)}>
+        <DialogContent className="font-sans sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>
+              {newCount} item{newCount === 1 ? "" : "s"} not in the kitchen yet
+            </DialogTitle>
+            <DialogDescription>
+              Send the new items to the kitchen first, or continue if the guest is taking them
+              without kitchen preparation.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            <Button
+              className="h-12 bg-pos-ocean font-semibold text-white hover:bg-pos-ocean/90"
+              disabled={busy}
+              onClick={() => {
+                const action = pendingEnd;
+                setPendingEnd(null);
+                void sendKot().then(() => action && proceedEnd(action));
+              }}
+            >
+              Send to kitchen, then continue
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11"
+              onClick={() => {
+                const action = pendingEnd;
+                setPendingEnd(null);
+                if (action) void proceedEnd(action);
+              }}
+            >
+              Continue anyway
+            </Button>
+            <Button variant="ghost" className="h-11" onClick={() => setPendingEnd(null)}>
+              Go back
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <PrintArea doc={printDoc} />
 

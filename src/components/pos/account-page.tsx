@@ -32,6 +32,7 @@ import {
   nights,
   parseTaka,
   paymentMethods,
+  phoneKey,
   paymentProblem,
   posError,
   resortToday,
@@ -45,6 +46,7 @@ import {
   type ChargeLine,
   type PaymentMethod,
 } from "@/lib/pos";
+import { ticketDue, useRestaurant } from "@/lib/pos-restaurant";
 import { AddChargeDialog } from "./add-charge-dialog";
 import { BookingDialog } from "./walk-in-dialog";
 import { DiscountSection } from "./discounts";
@@ -83,6 +85,7 @@ export function AccountPage({ id }: { id: string }) {
   const [confirmOut, setConfirmOut] = useState(false);
   const [booking, setBooking] = useState(false);
   const board = useBoardData(booking);
+  const restaurant = useRestaurant();
 
   const chargeOrder = usePosAction((orderId: string) =>
     rpc(supabase.rpc("pos_charge_order", { p_order_id: orderId, p_account: id })),
@@ -125,9 +128,33 @@ export function AccountPage({ id }: { id: string }) {
   );
   const visiblePayments = payments.filter((p) => showRemoved || !p.voided_at);
 
+  const guestKey = phoneKey(account.guest_phone);
+  const openTickets =
+    guestKey.length >= 10
+      ? (restaurant.data?.tickets ?? []).filter(
+          (t) => t.status === "open" && phoneKey(t.guest_phone) === guestKey,
+        )
+      : [];
+  const openTicketTotal = openTickets.reduce(
+    (sum, t) => sum + ticketDue(t.items, t.discount_cents),
+    0,
+  );
+  const unsentTicketItems = openTickets.reduce(
+    (sum, t) =>
+      sum +
+      t.items
+        .filter((i) => !i.stock_item_id)
+        .reduce((n, i) => n + Math.max(0, i.quantity - i.sent_qty), 0),
+    0,
+  );
+
   const blockers = [
     pendingOrders.length > 0 &&
       `${pendingOrders.length} website order${pendingOrders.length > 1 ? "s" : ""} not on the bill`,
+    openTickets.length > 0 &&
+      `${openTickets.length} restaurant order${openTickets.length > 1 ? "s" : ""} still open (${taka(openTicketTotal)})`,
+    unsentTicketItems > 0 &&
+      `${unsentTicketItems} food item${unsentTicketItems > 1 ? "s" : ""} not sent to the kitchen`,
     leavingEarly && "The stay runs past today",
     totals.balance > 0 && `${taka(totals.balance)} still to pay`,
   ].filter(Boolean) as string[];
@@ -227,6 +254,27 @@ export function AccountPage({ id }: { id: string }) {
                 </li>
               ))}
             </ul>
+          </div>
+        )}
+
+        {open && openTickets.length > 0 && (
+          <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+            <p className="font-semibold">
+              {openTickets.length} restaurant order{openTickets.length > 1 ? "s are" : " is"} still
+              open for this guest · {taka(openTicketTotal)}
+            </p>
+            <p className="mt-1">
+              {unsentTicketItems > 0
+                ? `${unsentTicketItems} item${unsentTicketItems > 1 ? "s have" : " has"} not been sent to the kitchen. `
+                : ""}
+              Add the order to this bill or take payment in Restaurant before check-out.
+            </p>
+            <Link
+              to="/pos/restaurant"
+              className="mt-2 inline-block font-medium text-pos-teal underline"
+            >
+              Open Restaurant POS
+            </Link>
           </div>
         )}
 
