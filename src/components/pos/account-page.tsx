@@ -48,6 +48,7 @@ import {
 import { AddChargeDialog } from "./add-charge-dialog";
 import { BookingDialog } from "./walk-in-dialog";
 import { DiscountSection } from "./discounts";
+import { GuestProfileSection } from "./guest-profile";
 import { LoadState, Panel, usePos } from "./pos-shell";
 
 const sourceLabel: Record<ChargeLine["source"], string> = {
@@ -187,6 +188,12 @@ export function AccountPage({ id }: { id: string }) {
             )}
           </div>
         </header>
+
+        <GuestProfileSection
+          name={account.guest_name}
+          phone={account.guest_phone}
+          email={account.guest_email}
+        />
 
         {open && pendingOrders.length > 0 && (
           <div className="mb-4 rounded-xl border border-pos-gold bg-[#fbf6ec] p-4">

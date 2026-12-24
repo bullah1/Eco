@@ -24,6 +24,7 @@ import {
   usePosAction,
   type AccountRow,
 } from "@/lib/pos";
+import { GuestWarningBanner } from "./guest-profile";
 
 /** The customer's open bill for this number, if they already have one. */
 export function useOpenAccountByPhone(phone: string, enabled: boolean) {
@@ -115,6 +116,7 @@ export function CustomerDialog({
               onChange={(e) => setPhone(e.target.value)}
             />
           </div>
+          <GuestWarningBanner phone={phone} />
           {match ? (
             <div className="rounded-lg border border-pos-teal bg-pos-teal-soft/40 p-3 text-sm">
               <p>

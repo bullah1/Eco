@@ -10,6 +10,7 @@
    select id, 'admin' from auth.users where email = 'YOUR-EMAIL-HERE'
    on conflict (user_id, role) do nothing;
    ```
+
 5. Point the app at the new project by setting these values (`.env` locally, and the host's environment variables):
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`,
    `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_PROJECT_ID`.
@@ -23,3 +24,6 @@
 10. For expenses and profit, kitchen stock, advance payments on bookings, seasonal / weekend
     room prices and admin-approved discounts, run `pos-extras.sql` (after `pos-customer-accounts.sql`).
     It is safe to run more than once.
+11. For POS guest profiles (ID, address, VIP / do-not-book tags, preferences and visit history),
+    run `pos-guests.sql` (after `pos-customer-accounts.sql` and `pos-booking-history.sql`).
+    Not applied on the current project yet; the POS shows a setup notice until it is run.
